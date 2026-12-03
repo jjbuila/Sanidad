@@ -288,6 +288,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 <script>/*LIB_LEAFLET*/</script>
 <script>/*LIB_JSZIP*/</script>
 <script>
+/*DATOS_AZURE_JS*/
 'use strict';
 /* =====================================================================
    VISOR WEB · SANIDAD VEGETAL (Palmas de Tumaco S.A.S.)
@@ -350,6 +351,7 @@ async function abrirSesion(u,dkRaw,recordar){
   if(!['admin','superadmin','supervisor','analista'].includes(meta.rol))throw new Error('Su usuario es de operario. El visor web es solo para administradores, supervisores y analistas de datos.');
   const token=DEC.decode(await desObj(dk,ACCESO.token));
   SES={u,nombre:meta.nombre,rol:meta.rol,dk,token,repo:ACCESO.repo};
+  try{await dazConfigurar(ACCESO,o=>desObj(dk,o));}catch(e){DAZ.on=false;console.warn('plataforma de datos',e);}
   if(recordar){const k=await llaveEquipo();const iv=crypto.getRandomValues(new Uint8Array(12));
     const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},k,ENC.encode(JSON.stringify({u,dk:aB64(dkRaw),paquete:ACCESO.id})));await dput('kv','sesion',{iv,ct});}
 }
@@ -386,7 +388,8 @@ function errorGH(s,m){
 }
 async function gh(ruta,accept='application/vnd.github+json'){
   const g=SES.repo;let r;
-  try{r=await fetch(`${GHAPI}/repos/${encodeURIComponent(g.owner)}/${encodeURIComponent(g.repo)}${ruta}`,{cache:'no-store',
+  if(DAZ.on)r=await dazGh(ruta,{accept}); // plataforma de datos Appscampo (Azure)
+  else try{r=await fetch(`${GHAPI}/repos/${encodeURIComponent(g.owner)}/${encodeURIComponent(g.repo)}${ruta}`,{cache:'no-store',
     headers:{'Authorization':'Bearer '+SES.token,'Accept':accept,'X-GitHub-Api-Version':'2022-11-28'}});}
   catch(e){throw new Error('No hay conexión con GitHub.');}
   const rest=r.headers.get('x-ratelimit-remaining');if(rest!=null){const n=Number(rest);$('#chApiTxt').textContent='API '+num(n);$('#chApi').className='chip '+(n>1000?'':n>200?'med':'mal');}

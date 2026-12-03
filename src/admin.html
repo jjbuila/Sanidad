@@ -156,6 +156,18 @@ table.usuarios td{font-size:13.5px}
         <div class="err" id="eTokenMsg"></div>
       </div>
       <div class="tarjeta">
+        <h2>Destino de los datos</h2>
+        <p class="tenue">Dónde guardan y leen los datos la App, el visor y este administrador. Con <b>Plataforma Appscampo (Azure)</b> se usan las mismas rutas de archivo que en GitHub; el token de GitHub se conserva por si hay que volver atrás. El cambio se aplica al publicar el nuevo <code>acceso.json</code>.</p>
+        <select id="eDestino"><option value="github">GitHub (repositorio de datos)</option><option value="azure">Plataforma Appscampo (Azure)</option></select>
+        <div class="fila" style="margin-top:8px">
+          <div style="flex:3"><label>URL de la API de datos</label><input type="text" id="eAzUrl" placeholder="https://func-appscampo-qa.azurewebsites.net/api"></div>
+          <div style="flex:1"><label>App</label><input type="text" id="eAzApp" placeholder="polinizacion"></div>
+        </div>
+        <label>Clave de la app (déjela vacía para conservar la actual)</label>
+        <div class="fila"><input type="password" id="eAzClave" autocomplete="off" style="flex:3"><button class="btn" id="eAzProbar" style="flex:1">Probar conexión</button></div>
+        <div class="err" id="eAzMsg"></div>
+      </div>
+      <div class="tarjeta">
         <h2>Cartografía</h2>
         <p class="tenue">Versión actual: <b id="eCartoVer"></b>. Para reemplazarla, seleccione los nuevos <code>lotes.geojson</code> y <code>palmas.zip</code>; si no, deje vacío.</p>
         <input type="file" id="eCarto" multiple accept=".geojson,.json,.zip">
@@ -196,6 +208,7 @@ table.usuarios td{font-size:13.5px}
 </div>
 <script>/*LIB_JSZIP*/</script>
 <script>
+/*DATOS_AZURE_JS*/
 'use strict';
 const ITER=600000,FORMATO='sanidad-acceso-1';
 const $=s=>document.querySelector(s),$$=s=>Array.from(document.querySelectorAll(s));
@@ -359,7 +372,8 @@ $('#eAbrir').onclick=async()=>{
     ED.acceso=a;ED.dk=dk;ED.dkRaw=dkRaw;ED.eliminar.clear();ED.claves.clear();ED.cambios.clear();ED.nuevos=[];$('#eForm').hidden=true;
     ED.lista=[];ED.orig={};for(const x of a.usuarios){const m=JSON.parse(dec.decode(await descifrar(dk,x.meta)));ED.lista.push({u:x.u,...m});ED.orig[x.u]=JSON.stringify(metaDe({u:x.u,...m}));}
     ED.yo={u,rol:meta.rol};ED.haySuper=ED.lista.some(x=>x.rol==='superadmin'&&!x.inactivo);
-    for(const s of ['#eOwner','#eRepo','#eRama','#eToken','#eProbar'])$(s).disabled=restringido();
+    for(const s of ['#eOwner','#eRepo','#eRama','#eToken','#eProbar','#eDestino','#eAzUrl','#eAzApp','#eAzClave','#eAzProbar'])$(s).disabled=restringido();
+    $('#eDestino').value=a.destino==='azure'?'azure':'github';$('#eAzUrl').value=(a.azure&&a.azure.url)||'';$('#eAzApp').value=(a.azure&&a.azure.app)||'';$('#eAzClave').value='';$('#eAzMsg').textContent=a.azure&&a.azure.clave?'Clave guardada (cifrada).':'';
     $('#eYo').innerHTML=`Sesión: <b>${esc(meta.nombre)}</b> · ${ROL_TXT[meta.rol]}${restringido()?' · <span class="tenue">las cuentas privilegiadas, el token y el repositorio los gestiona el super administrador</span>':''}`;
     $('#eOwner').value=a.repo.owner;$('#eRepo').value=a.repo.repo;$('#eRama').value=a.repo.rama;$('#eCartoVer').textContent=a.carto.version;$('#ePlantVer').textContent=a.plantacion?a.plantacion.version:'sin cargar';
     pintarLista();$('#ePanel').hidden=false;EDR.cfg=null;EDR.abierto=false;$('#rEditor').hidden=true;$('#rAbrir').textContent='Abrir el editor del formulario';
@@ -438,7 +452,10 @@ function formUsuario(x){
 /* ---------- Editor del formulario de diagnóstico (config/ramas.json en el repositorio de datos) ---------- */
 const EDR={cfg:null,sha:null,abierto:false};
 const TIPOS_N1={enferma:'Enfermedad / problema sanitario',novedad:'Otra novedad (no fitosanitaria)',faltante:'Sitio vacío / faltante',sana:'Palma sana'};
-async function ghAdmin(ruta,opt={}){const a=ED.acceso;const token=dec.decode(await descifrar(ED.dk,a.token));
+async function ghAdmin(ruta,opt={}){const a=ED.acceso;
+  if(a.destino==='azure'&&a.azure){await dazConfigurar(a,o=>descifrar(ED.dk,o));const r=await dazGh(ruta,{method:opt.method||'GET',body:opt.body,accept:(opt.headers||{}).Accept||''});
+    if(!r.ok){let m='';try{const j=await r.json();m=j.message||j.error||'';}catch(e){}const e=new Error(`Plataforma de datos (${r.status}) ${m}`);e.status=r.status;throw e;}return r.json();}
+  const token=dec.decode(await descifrar(ED.dk,a.token));
   const r=await fetch(`https://api.github.com/repos/${encodeURIComponent(a.repo.owner)}/${encodeURIComponent(a.repo.repo)}${ruta}`,{cache:'no-store',...opt,
     headers:{Authorization:'Bearer '+token,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28',...(opt.body?{'Content-Type':'application/json'}:{})}});
   if(!r.ok){let m='';try{m=(await r.json()).message||'';}catch(e){}const e=new Error(`GitHub (${r.status}) ${m}`);e.status=r.status;throw e;}return r.json();}
@@ -690,6 +707,15 @@ $('#eCsv').onclick=()=>{const T=todos().filter(x=>!ED.eliminar.has(x.u));
   const filas=T.map(x=>[x.u,x.nombre,x.cargo||'',x.identificacion||'',ROL_TXT[x.rol]||x.rol,laboresDe(x).map(l=>LAB_TXT[l]).join(' + '),x.rol_cirugia||'',x.rol_erradicacion||'',x.inactivo?'Suspendido':'Activo'].map(v=>String(v).replace(/;/g,',')).join(';'));
   descargar('\ufeffusuario;nombre;cargo;identificacion;rol;labores;rol_cirugia;rol_erradicacion;estado\r\n'+filas.join('\r\n'),'usuarios_sanidad_vegetal.csv','text/csv');};
 $('#eProbar').onclick=()=>{const t=$('#eToken').value.trim();if(!t){$('#eTokenMsg').textContent='Escriba el nuevo token para probarlo.';return;}probarToken($('#eOwner').value.trim(),$('#eRepo').value.trim(),t,$('#eTokenMsg'));};
+$('#eAzProbar').onclick=async()=>{const m=$('#eAzMsg');m.textContent='Probando…';
+  try{const url=$('#eAzUrl').value.trim().replace(/\/+$/,''),app=$('#eAzApp').value.trim().toLowerCase();let cl=$('#eAzClave').value.trim();
+    if(!cl&&ED.acceso&&ED.acceso.azure&&ED.acceso.azure.clave)cl=dec.decode(await descifrar(ED.dk,ED.acceso.azure.clave));
+    if(!url||!app||!cl)throw new Error('Complete la URL, la app y la clave.');
+    const r=await fetch(`${url}/${encodeURIComponent(app)}/lista?ruta=jornadas`,{headers:{'x-app-clave':cl},cache:'no-store'});
+    if(r.status===401)throw new Error('La clave no corresponde a esa app.');if(r.status===404&&!(await r.text()).startsWith('['))throw new Error('La app no existe en la plataforma.');
+    if(!r.ok&&r.status!==404)throw new Error('La plataforma respondió '+r.status+'.');
+    const l=r.ok?await r.json():[];m.style.color='var(--verde,#1d9e75)';m.textContent=`✅ Conexión correcta: ${l.length} carpeta(s) de jornadas.`;}
+  catch(e){m.style.color='';m.textContent='❌ '+(e.message||e);}};
 $('#eGuardar').onclick=async()=>{
   const msg=$('#eMsg');msg.textContent='';$('#eOk').hidden=true;const bt=$('#eGuardar');
   try{
@@ -709,6 +735,12 @@ $('#eGuardar').onclick=async()=>{
     for(const x of nuevos)usuarios.push(await entradaUsuario(ED.dk,ED.dkRaw,x.u,x.nombre,x.rol,x.clave,metaDe(x)));
     a.usuarios=usuarios;a.repo={owner:$('#eOwner').value.trim(),repo:$('#eRepo').value.trim(),rama:$('#eRama').value.trim()||'main'};
     const t=$('#eToken').value.trim();if(t){if(!/^(github_pat_|ghp_)/.test(t))throw new Error('El token debe empezar por github_pat_.');a.token=await cifrar(ED.dk,enc.encode(t));}
+    { // destino de los datos: GitHub o plataforma Appscampo (Azure)
+      const dst=$('#eDestino').value,url=$('#eAzUrl').value.trim().replace(/\/+$/,''),app=$('#eAzApp').value.trim().toLowerCase(),cl=$('#eAzClave').value.trim();
+      if(url||app||cl){if(!/^https:\/\/[^\s]+$/.test(url))throw new Error('La URL de la API de datos debe empezar por https://');if(!/^[a-z0-9_-]{2,30}$/.test(app))throw new Error('Escriba el nombre de la app en la plataforma (por ejemplo polinizacion).');
+        a.azure={url,app,clave:cl?await cifrar(ED.dk,enc.encode(cl)):(a.azure&&a.azure.clave)||null};}
+      if(dst==='azure'&&!(a.azure&&a.azure.url&&a.azure.clave))throw new Error('Para usar la plataforma Azure complete la URL, la app y la clave.');
+      a.destino=dst==='azure'?'azure':'github';}
     const files=Array.from($('#eCarto').files||[]);let carto=null;
     if(files.length){carto=await cifrarCarto(ED.dk,files);a.carto={archivo:'carto.enc',version:versionAhora(),tam:carto.bytes.length,lotes:carto.lotes};}
     const fp=$('#ePlant').files[0];let plant=null;

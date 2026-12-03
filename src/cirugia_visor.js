@@ -175,6 +175,7 @@ async function leerProgramacion(fecha){
 }
 async function ghPut(path,texto,mensaje,sha){
   const g=SES.repo;
+  if(DAZ.on){await dazGuardar(path,texto);return dazTok(path,Date.now());}
   const r=await fetch(`${GHAPI}/repos/${encodeURIComponent(g.owner)}/${encodeURIComponent(g.repo)}/contents/${path.split('/').map(encodeURIComponent).join('/')}`,{method:'PUT',cache:'no-store',
     headers:{'Authorization':'Bearer '+SES.token,'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28','Content-Type':'application/json'},
     body:JSON.stringify({message:mensaje,content:aB64(ENC.encode(texto)),branch:g.rama,...(sha?{sha}:{})})});

@@ -486,6 +486,7 @@ input[type=range]{flex:1;accent-color:var(--acento);height:28px}
 <script>/*LIB_LEAFLET*/</script>
 <script>/*LIB_JSZIP*/</script>
 <script>
+/*DATOS_AZURE_JS*/
 'use strict';
 /*RELOJ_APP_JS*/
 /* =====================================================================
@@ -563,7 +564,7 @@ function aplicarRamas(cfg){
 }
 async function cargarRamas(){
   let cfg=null;
-  if(S.cfg.gh&&S.cfg.gh.token&&navigator.onLine)try{cfg=JSON.parse(await (await ghRaw('config/ramas.json')).text());}catch(e){cfg=null;}
+  if((DAZ.on||S.cfg.gh&&S.cfg.gh.token)&&navigator.onLine)try{cfg=JSON.parse(await (await ghRaw('config/ramas.json')).text());}catch(e){cfg=null;}
   if(cfg&&Array.isArray(cfg.ramas)){try{await dbPut('config',{clave:'ramas',v:cfg});}catch(e){}}
   else{try{const c=await dbGet('config','ramas');if(c&&c.v)cfg=c.v;}catch(e){}}
   return aplicarRamas(cfg);
@@ -917,7 +918,7 @@ function enRango(linea,desde,hasta){const n=parseInt(linea,10);if(isNaN(n))retur
    Se aplican sobre la cartografía del paquete cifrado sin tener que regenerarlo. */
 let AJ_EXIST=new Set();
 async function cargarAjustesExistencia(){let a=null;
-  if(S.cfg.gh&&S.cfg.gh.token&&navigator.onLine)try{a=await (await ghRaw('cartografia/ajustes_existencia.json')).json();await dbPut('config',{clave:'ajustes_existencia',v:a});}catch(e){}
+  if((DAZ.on||S.cfg.gh&&S.cfg.gh.token)&&navigator.onLine)try{a=await (await ghRaw('cartografia/ajustes_existencia.json')).json();await dbPut('config',{clave:'ajustes_existencia',v:a});}catch(e){}
   if(!a)try{const c=await dbGet('config','ajustes_existencia');if(c)a=c.v;}catch(e){}
   AJ_EXIST=new Set(((a&&a.ajustes)||[]).filter(x=>Number(x.existe)===0).map(x=>String(x.palma_id)));}
 /* Labores con ruta programada (cirugía y erradicación): no usan el panel de censo. */
@@ -2188,7 +2189,7 @@ async function marcarJornadaPendiente(jid){
 const IA={cfg:null};
 async function cargarServiciosIA(){
   let c=null;
-  if(S.cfg.gh&&S.cfg.gh.token&&navigator.onLine)try{c=JSON.parse(await (await ghRaw('config/servicios.json')).text());try{await dbPut('config',{clave:'servicios',v:c});}catch(e){}}catch(e){c=null;}
+  if((DAZ.on||S.cfg.gh&&S.cfg.gh.token)&&navigator.onLine)try{c=JSON.parse(await (await ghRaw('config/servicios.json')).text());try{await dbPut('config',{clave:'servicios',v:c});}catch(e){}}catch(e){c=null;}
   if(!c)try{const x=await dbGet('config','servicios');if(x)c=x.v;}catch(e){}
   IA.cfg=c&&c.ia&&c.ia.activo&&/^https:\/\//.test(c.ia.url||'')?c.ia:null;
 }
@@ -2857,9 +2858,10 @@ function errorGH(s,m){
   return `Error de GitHub (${s}). ${m}`;
 }
 async function ghFetch(ruta,{method='GET',body,accept='application/vnd.github+json'}={}){
-  const g=S.cfg.gh;if(!g.token)throw new Error('Falta configurar el token de GitHub.');
+  const g=S.cfg.gh;if(!DAZ.on&&!g.token)throw new Error('Falta configurar el token de GitHub.');
   let r;
-  try{r=await fetch(`${GH}/repos/${encodeURIComponent(g.owner)}/${encodeURIComponent(g.repo)}${ruta}`,{method,cache:'no-store',
+  if(DAZ.on)r=await dazGh(ruta,{method,body:body?JSON.stringify(body):undefined,accept}); // plataforma de datos Appscampo (Azure)
+  else try{r=await fetch(`${GH}/repos/${encodeURIComponent(g.owner)}/${encodeURIComponent(g.repo)}${ruta}`,{method,cache:'no-store',
     headers:{'Authorization':'Bearer '+g.token,'Accept':accept,'X-GitHub-Api-Version':'2022-11-28',...(body?{'Content-Type':'application/json'}:{})},
     body:body?JSON.stringify(body):undefined});}
   catch(e){throw new Error('No hay conexión con GitHub.');}
@@ -2874,6 +2876,7 @@ async function ghFetch(ruta,{method='GET',body,accept='application/vnd.github+js
 const rutaGH=p=>p.split('/').map(encodeURIComponent).join('/');
 function ghRaw(path){return ghFetch(`/contents/${rutaGH(path)}?ref=${encodeURIComponent(S.cfg.gh.rama)}`,{accept:'application/vnd.github.raw+json'});}
 async function ghCommit(archivos,mensaje){
+  if(DAZ.on){for(const a of [...archivos].reverse())await dazGuardar(a.path,a.b64!=null?dazDeB64(a.b64):a.texto);return 'azure-'+Date.now();}
   const rama=encodeURIComponent(S.cfg.gh.rama);const tree=[];
   for(const a of archivos){
     const r=await (await ghFetch('/git/blobs',{method:'POST',body:a.b64!=null?{content:a.b64,encoding:'base64'}:{content:textoB64(a.texto),encoding:'base64'}})).json();
@@ -2946,7 +2949,7 @@ function geoJornada(j,regs,pts,ahora,archivoFotos){
 }
 async function sincronizar(manual){
   if(SYNC.activo)return;
-  if(!S.cfg.gh.token){if(manual)toast('Inicie sesión para sincronizar.');return;}
+  if(!S.cfg.gh.token&&!DAZ.on){if(manual)toast('Inicie sesión para sincronizar.');return;}
   if(!navigator.onLine){if(manual)toast('Sin conexión a internet.');estadoSync();return;}
   if(Date.now()<SYNC.pausaHasta){if(manual)toast(`GitHub pidió esperar. Se reintentará a las ${fmtHora(SYNC.pausaHasta).slice(0,5)}.`,4000);programarSync(SYNC.pausaHasta-Date.now()+1000);estadoSync();return;}
   if(!manual&&!redPermitida()){estadoSync();return;}
@@ -2993,7 +2996,7 @@ function estadoSync(){
   const b=$('#chSync');const pend=S.registros.filter(r=>r.sync!=='sincronizado').length;
   if(SYNC.activo){b.className='chip gira';b.innerHTML=IC.sync+'<span>Sync…</span>';return;}
   if(Date.now()<SYNC.pausaHasta&&pend){b.className='chip med';b.innerHTML='<span class="led"></span>'+`<span>Espera ${pend}</span>`;return;}
-  if(!S.cfg.gh.token){b.className='chip mal';b.innerHTML='<span class="led"></span><span>Sin sesión</span>';return;}
+  if(!S.cfg.gh.token&&!DAZ.on){b.className='chip mal';b.innerHTML='<span class="led"></span><span>Sin sesión</span>';return;}
   if(SYNC.error){b.className='chip mal';b.innerHTML=IC.alerta+`<span>${pend||'!'}</span>`;return;}
   if(pend){b.className='chip pend';b.innerHTML=IC.nube+`<span>${pend}</span>`;return;}
   b.className='chip ok';b.innerHTML='<span class="led"></span><span>Al día</span>';
@@ -3056,7 +3059,7 @@ async function zipCompleto(){
    se lee cada .geojson (y, si se pide, su _fotos.zip) y se guarda en solo lectura. No toca jornadas que ya estén aquí.
    ===================================================================== */
 function panelHistorial(){
-  if(!SES||!S.cfg.gh.token){toast('Inicie sesión con internet para recuperar su historial.');return;}
+  if(!SES||(!S.cfg.gh.token&&!DAZ.on)){toast('Inicie sesión con internet para recuperar su historial.');return;}
   const hoy=fechaLocal(),d0=fechaLocal(Date.now()-30*864e5);
   abrirHoja('Recuperar mi historial',`
     <p class="tenue">Descarga a este celular las jornadas de <b>${esc(SES.nombre||SES.u)}</b> que ya están sincronizadas en GitHub, por ejemplo si cambió de celular o reinstaló la app. Quedan en <b>solo lectura</b>; las jornadas que ya están en este celular no se modifican.</p>
@@ -3329,7 +3332,7 @@ const esAdminSES=()=>!!SES&&['admin','analista','superadmin'].includes(SES.rol);
 const puedeAuditar=()=>!!SES&&(esAdminSES()||SES.rol==='supervisor');
 async function cargarAuditoria(){
   if(!puedeAuditar())return;let m=null;
-  if(S.cfg.gh&&S.cfg.gh.token&&navigator.onLine)try{
+  if((DAZ.on||S.cfg.gh&&S.cfg.gh.token)&&navigator.onLine)try{
     const l=await (await ghFetch(`/contents/auditoria?ref=${encodeURIComponent(S.cfg.gh.rama)}`)).json();
     const f=(Array.isArray(l)?l:[]).filter(x=>x.type==='file'&&/^AUD-.*\.json$/.test(x.name)).sort((a,b)=>b.name.localeCompare(a.name))[0];
     if(f){m=JSON.parse(await (await ghRaw('auditoria/'+f.name)).text());try{await dbPut('config',{clave:'auditoria',v:m});}catch(e){}}}catch(e){m=null;}
@@ -3408,7 +3411,7 @@ const PLANC={p:null};
    Sin señal se usa la última copia descargada; si nunca se descargó, queda libre. */
 const MPROG_APP={c:null};
 async function cargarModoProgApp(){let c;
-  if(S.cfg.gh&&S.cfg.gh.token&&navigator.onLine)try{c=JSON.parse(await (await ghRaw(MODO_PROG_RUTA)).text());}catch(e){if(e.status===404)c={};}
+  if((DAZ.on||S.cfg.gh&&S.cfg.gh.token)&&navigator.onLine)try{c=JSON.parse(await (await ghRaw(MODO_PROG_RUTA)).text());}catch(e){if(e.status===404)c={};}
   if(c!==undefined){MPROG_APP.c=c;try{await dbPut('config',{clave:'modo_prog',v:c});}catch(e){}return;}
   try{const x=await dbGet('config','modo_prog');MPROG_APP.c=x&&x.v||null;}catch(e){}
 }
@@ -3416,7 +3419,7 @@ const progActiva=labor=>modoProgDe(MPROG_APP.c,labor)==='programado';
 const conTiempo=(p,ms)=>Promise.race([Promise.resolve(p).catch(()=>{}),new Promise(r=>setTimeout(r,ms))]);
 async function cargarPlanCenso(){
   let p=null;const f=fechaLocal();
-  if(S.cfg.gh&&S.cfg.gh.token&&navigator.onLine)try{p=JSON.parse(await (await ghRaw(`censo/plan/${f}.json`)).text());try{await dbPut('config',{clave:'plan_censo',v:p});}catch(e){}}catch(e){p=null;}
+  if((DAZ.on||S.cfg.gh&&S.cfg.gh.token)&&navigator.onLine)try{p=JSON.parse(await (await ghRaw(`censo/plan/${f}.json`)).text());try{await dbPut('config',{clave:'plan_censo',v:p});}catch(e){}}catch(e){p=null;}
   if(!p)try{const c=await dbGet('config','plan_censo');if(c&&c.v&&c.v.fecha===f)p=c.v;}catch(e){}
   PLANC.p=p;
 }
@@ -3581,6 +3584,7 @@ async function abrirSesion(u,dkRaw,guardar){
   const rolTxt={admin:'Administrador',superadmin:'Super administrador',analista:'Analista de datos',supervisor:'Supervisor',operario:'Operario'}[meta.rol||'operario']||'Operario';
   SES={u,nombre:meta.nombre,rol:meta.rol||'operario',cargo:meta.cargo||rolTxt,identificacion:meta.identificacion||'',dk,labores:meta.labores||null,rol_cirugia:meta.rol_cirugia||null,rol_erradicacion:meta.rol_erradicacion||null};
   S.cfg.gh={...ACCESO.repo,token};S.cfg.evaluador=meta.nombre;
+  try{await dazConfigurar(ACCESO,o=>desObj(dk,o));}catch(e){DAZ.on=false;console.warn('plataforma de datos',e);}
   if(guardar){const k=await llaveDispositivo();const iv=crypto.getRandomValues(new Uint8Array(12));
     const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},k,ENC.encode(JSON.stringify({u,dk:aB64(dkRaw),paquete:ACCESO.id})));
     await dbPut('config',{clave:'sesion',v:{iv,ct}});}
@@ -3620,7 +3624,7 @@ async function cerrarSesion(){
   if(S.jornada){alert('Finalice la jornada en curso antes de cerrar la sesión.');return;}
   const pend=S.registros.filter(r=>r.sync!=='sincronizado').length;
   if(!confirm(`¿Cerrar la sesión de ${SES.nombre}?`+(pend?`\n\nHay ${pend} diagnóstico(s) pendientes: se sincronizarán cuando ingrese cualquier usuario con WiFi.`:'')))return;
-  await dbDel('config','sesion');SES=null;S.cfg.gh={...S.cfg.gh,token:''};estadoSync();cerrarHoja();pintarUsuario();
+  await dbDel('config','sesion');SES=null;S.cfg.gh={...S.cfg.gh,token:''};DAZ.on=false;estadoSync();cerrarHoja();pintarUsuario();
   await mostrarLogin();await despuesDeIngresar();
 }
 async function asegurarCartografia(){
@@ -3649,7 +3653,7 @@ async function cargarPlantacion(){
     const buf=new Uint8Array(await r.arrayBuffer());if(DEC.decode(buf.slice(0,4))!=='SPC1')throw new Error('formato');
     gj=JSON.parse(DEC.decode(await aesDes(SES.dk,buf.slice(4,16),buf.slice(16))));}catch(e){gj=null;}
   // 2) Si no, el polígono del repositorio privado de datos (se lee con el acceso de sincronización de la sesión).
-  if(!gj&&S.cfg.gh&&S.cfg.gh.token&&navigator.onLine)try{gj=JSON.parse(await (await ghRaw(PLANTACION_GH)).text());}catch(e){gj=null;}
+  if(!gj&&(DAZ.on||S.cfg.gh&&S.cfg.gh.token)&&navigator.onLine)try{gj=JSON.parse(await (await ghRaw(PLANTACION_GH)).text());}catch(e){gj=null;}
   if(gj&&gj.features&&gj.features.length){try{await dbPut('config',{clave:'plantacion',v:{version:v?v.version:'datos',gj}});}catch(e){}}
   else{gj=null;try{const c=await dbGet('config','plantacion');if(c&&c.v&&c.v.gj)gj=c.v.gj;}catch(_){}} // sin conexión: la copia guardada
   S.plantacion=gj&&gj.features&&gj.features.length?gj:null;dibujarPlantacion();return !!S.plantacion;
@@ -3750,7 +3754,7 @@ async function despuesDeIngresar(){
         else alert(`Hay una jornada en curso de ${j.evaluador} (usuario ${j.usuario}).\n\nSolo su dueño puede continuarla o finalizarla. Ingrese con el usuario ${j.usuario}.`);
         if(cerrar){const ahora=new Date().toISOString();j.fin=ahora;j.estado='finalizada';j.sync='pendiente';j.cierre={modo:'administrador',usuario:SES.u,fecha:ahora};
           await dbPut('jornadas',j);S.cfg.jornadaActiva=null;await guardarCfg();toast(`Jornada de ${j.evaluador} cerrada por el administrador.`,4000);mostrarSplash();}
-        else{await dbDel('config','sesion');SES=null;S.cfg.gh={...S.cfg.gh,token:''};await mostrarLogin('Ingrese con el usuario '+j.usuario+' para continuar o finalizar su jornada.');return despuesDeIngresar();}
+        else{await dbDel('config','sesion');SES=null;S.cfg.gh={...S.cfg.gh,token:''};DAZ.on=false;await mostrarLogin('Ingrese con el usuario '+j.usuario+' para continuar o finalizar su jornada.');return despuesDeIngresar();}
       }else if(j.labor==='plagas'){await restaurarPlg(j);
       }else if(j.labor==='erradicacion'){await restaurarErr(j);
       }else if(j.labor==='cirugia'){await restaurarCirugia(j);

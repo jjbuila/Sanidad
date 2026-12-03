@@ -50,6 +50,8 @@ html = html.replace('/*RELOJ_APP_JS*/', leer(os.path.join(RAIZ, 'src', 'reloj_ap
 html = html.replace('/*MARCACION_APP_JS*/', leer(os.path.join(RAIZ, 'src', 'marcacion_app.js')), 1)
 html = html.replace('/*PLAGAS_APP_JS*/', leer(os.path.join(RAIZ, 'src', 'plagas_app.js')), 1)
 html = html.replace('/*HOJA_VIDA_APP_JS*/', leer(os.path.join(RAIZ, 'src', 'hoja_vida_app.js')), 1)
+DATOS_AZURE = leer(os.path.join(RAIZ, 'src', 'datos_azure.js'))
+html = html.replace('/*DATOS_AZURE_JS*/', DATOS_AZURE, 1)
 with open(os.path.join(RAIZ, 'index.html'), 'w', encoding='utf-8') as f:
     f.write(html)
 
@@ -62,6 +64,7 @@ vis = vis.replace('__APPLOGO__', 'data:image/svg+xml;base64,' + b64(os.path.join
 vis = vis.replace('__ISO__', 'data:image/png;base64,' + b64(os.path.join(MARCA, 'isotipo_256.png')))
 vis = vis.replace('/*CIRUGIA_VISOR_JS*/', leer(os.path.join(RAIZ, 'src', 'cirugia_visor.js')), 1)
 vis = vis.replace('/*GERENCIA_VISOR_JS*/', leer(os.path.join(RAIZ, 'src', 'gerencia_visor.js')), 1)
+vis = vis.replace('/*DATOS_AZURE_JS*/', DATOS_AZURE, 1)
 vis = vis.replace('/*ERRADICACION_VISOR_JS*/', leer(os.path.join(RAIZ, 'src', 'erradicacion_visor.js')), 1)
 vis = vis.replace('/*PLAGAS_VISOR_JS*/', leer(os.path.join(RAIZ, 'src', 'plagas_visor.js')), 1)
 vis = vis.replace('/*ENFERMEDADES_VISOR_JS*/', leer(os.path.join(RAIZ, 'src', 'enfermedades_visor.js')), 1)
@@ -70,7 +73,7 @@ with open(os.path.join(RAIZ, 'visor.html'), 'w', encoding='utf-8') as f:
     f.write(vis)
 
 adm = leer(os.path.join(RAIZ, 'src', 'admin.html'))
-adm = adm.replace('/*FUENTES*/', fuentes, 1).replace('/*LIB_JSZIP*/', seguro(leer(f'{NM}/jszip/dist/jszip.min.js')), 1)
+adm = adm.replace('/*DATOS_AZURE_JS*/', DATOS_AZURE, 1).replace('/*FUENTES*/', fuentes, 1).replace('/*LIB_JSZIP*/', seguro(leer(f'{NM}/jszip/dist/jszip.min.js')), 1)
 adm = adm.replace('__LOGO__', 'data:image/png;base64,' + b64(os.path.join(MARCA, 'logo_900.png')))
 with open(os.path.join(RAIZ, 'admin.html'), 'w', encoding='utf-8') as f:
     f.write(adm)
@@ -80,6 +83,7 @@ with open(os.path.join(RAIZ, 'admin.html'), 'w', encoding='utf-8') as f:
 _qr = os.path.join(MARCA, 'qr_maraton.png')
 QR_PRUEBA = 'data:image/png;base64,' + b64(_qr) if os.path.exists(_qr) else ''
 pru = leer(os.path.join(RAIZ, 'src', 'prueba.html'))
+pru = pru.replace('/*DATOS_AZURE_JS*/', DATOS_AZURE, 1)
 pru = pru.replace('__APPLOGO__', 'data:image/svg+xml;base64,' + b64(os.path.join(MARCA, 'sv_icono.svg'))).replace('__QR_PRUEBA__', QR_PRUEBA)
 with open(os.path.join(RAIZ, 'prueba.html'), 'w', encoding='utf-8') as f:
     f.write(pru)
