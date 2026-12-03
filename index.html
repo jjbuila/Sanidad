@@ -1034,7 +1034,7 @@ input[type=range]{flex:1;accent-color:var(--acento);height:28px}
   <div class="tit">SANIDAD VEGETAL<small>CENSO FITOSANITARIO GEORREFERENCIADO</small></div>
   <div class="carga"><i></i></div>
   <div id="splashMsg">Iniciando…</div>
-  <div id="splashVer">VERSIÓN 20261203:0626</div>
+  <div id="splashVer">VERSIÓN 20261203:0717</div>
 </div>
 
 <div id="login" hidden>
@@ -1049,7 +1049,7 @@ input[type=range]{flex:1;accent-color:var(--acento);height:28px}
     <p class="tenue" id="lgMsg"></p>
   </form>
   <p id="lgRed"></p>
-  <div id="lgVer2">VERSIÓN 20261203:0626</div>
+  <div id="lgVer2">VERSIÓN 20261203:0717</div>
   <button type="button" class="btn" id="lgAct" style="margin-top:4px;font-size:13px;padding:7px 12px">⟳ BUSCAR ACTUALIZACIÓN</button>
   <button type="button" class="btn" id="lgInstalar" hidden>📲 INSTALAR EN ESTE CELULAR</button>
 </div>
@@ -1308,7 +1308,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
    Censo fitosanitario georreferenciado sin conexión, con jornadas,
    registro del recorrido y sincronización con GitHub.
    ===================================================================== */
-const VERSION='20261203:0626';
+const VERSION='20261203:0717';
 /* Ejecutándose dentro de la APK de Android (Capacitor) o en el navegador. */
 const NATIVO=!!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform());
 /* APK sin puente nativo (copia guardada antigua): con internet se recarga una vez para recibirlo. */
@@ -3281,7 +3281,7 @@ async function cargarServiciosIA(){
   let c=null;
   if((DAZ.on||S.cfg.gh&&S.cfg.gh.token)&&navigator.onLine)try{c=JSON.parse(await (await ghRaw('config/servicios.json')).text());try{await dbPut('config',{clave:'servicios',v:c});}catch(e){}}catch(e){c=null;}
   if(!c)try{const x=await dbGet('config','servicios');if(x)c=x.v;}catch(e){}
-  IA.cfg=c&&c.ia&&c.ia.activo&&/^https:\/\//.test(c.ia.url||'')?c.ia:null;
+  IA.cfg=c&&c.ia&&c.ia.activo&&(DAZ.on||/^https:\/\//.test(c.ia.url||''))?c.ia:null; // en la plataforma no hace falta la URL del Worker
 }
 const iaDisponible=()=>!!(IA.cfg&&(!IA.cfg.usuarios||!IA.cfg.usuarios.length||(SES&&IA.cfg.usuarios.includes(SES.u))));
 async function fotoParaIA(){
@@ -3300,7 +3300,7 @@ async function sugerirIA(){
   box.innerHTML='<p class="tenue">🤖 Analizando la foto…</p>';
   const hist=S.registros.filter(x=>String(x.palma_id)===String(F.r.palma_id)&&x.id!==F.r.id).sort((a,b)=>String(b.creado).localeCompare(String(a.creado)))[0];
   try{
-    const resp=await fetch(IA.cfg.url,{method:'POST',headers:{'Authorization':'Bearer '+S.cfg.gh.token,'Content-Type':'application/json'},
+    const resp=await fetch(DAZ.on?`${DAZ.url}/${encodeURIComponent(DAZ.app)}/ia`:IA.cfg.url,{method:'POST',headers:{...(DAZ.on?{'x-app-clave':DAZ.clave}:{'Authorization':'Bearer '+S.cfg.gh.token}),'Content-Type':'application/json'},
       body:JSON.stringify({imagen:img,media_type:'image/jpeg',opciones:RAMAS.map(x=>({c:x.c,n1:x.n1,n2:x.n2||'',s:x.s||[]})),contexto:{lote:F.lote,historial:hist?[hist.n1,hist.n2].filter(Boolean).join(' › '):''}})});
     const d=await resp.json().catch(()=>({}));if(!resp.ok)throw new Error(d.error||('Error '+resp.status));
     const n=N1S.find(x=>x.c===d.codigo)||(d.codigo==='SN'?{c:'SN',n1:'SANA'}:null);if(!n)throw new Error('La sugerencia no corresponde al formulario.');
