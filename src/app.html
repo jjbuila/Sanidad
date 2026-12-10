@@ -3565,7 +3565,7 @@ async function aesDes(llave,iv,ct){return new Uint8Array(await crypto.subtle.dec
 const desObj=(llave,o)=>aesDes(llave,deB64(o.iv),deB64(o.ct));
 async function cargarAcceso(){
   let a=null;
-  try{const r=await fetch('datos/acceso.json',{cache:'no-store'});if(r.ok){const j=await r.json();if(j.formato==='sanidad-acceso-1')a=j;}}catch(e){}
+  try{const x=await dazLeerAcceso('sanidad-acceso-1');if(x)a=x.a;}catch(e){} // plataforma Appscampo (lo publica el admin) o el del sitio
   if(a)await dbPut('config',{clave:'acceso',v:a});
   else{const r=await dbGet('config','acceso');a=r?r.v:null;}
   ACCESO=a;return a;
@@ -3632,7 +3632,7 @@ async function asegurarCartografia(){
   if(S.lotes&&CARTO.paquete===c.version)return;
   avance('Descargando y descifrando la cartografía…');
   let buf;
-  try{const r=await fetch('datos/'+(c.archivo||'carto.enc'));if(!r.ok)throw new Error();buf=new Uint8Array(await r.arrayBuffer());}
+  try{const r=await dazLeerArchivoPaquete(c.archivo||'carto.enc');if(!r.ok)throw new Error();buf=new Uint8Array(await r.arrayBuffer());}
   catch(e){if(S.lotes){toast('Hay una cartografía nueva; se cargará cuando abra la app con internet.',5000);return;}throw new Error('No se pudo obtener la cartografía. Abra la aplicación con internet la primera vez.');}
   if(DEC.decode(buf.slice(0,4))!=='SPC1')throw new Error('El archivo de cartografía no es válido.');
   const plano=await aesDes(SES.dk,buf.slice(4,16),buf.slice(16));
@@ -3649,7 +3649,7 @@ async function cargarPlantacion(){
   const v=ACCESO&&ACCESO.plantacion;if(!SES){S.plantacion=null;return false;}
   let gj=null;
   // 1) Archivo cifrado publicado con admin.html (datos/plantacion.enc), si existe.
-  if(v&&SES.dk)try{const r=await fetch('datos/'+(v.archivo||'plantacion.enc'),{cache:'no-cache'});if(!r.ok)throw new Error('HTTP '+r.status);
+  if(v&&SES.dk)try{const r=await dazLeerArchivoPaquete(v.archivo||'plantacion.enc',{cache:'no-cache'});if(!r.ok)throw new Error('HTTP '+r.status);
     const buf=new Uint8Array(await r.arrayBuffer());if(DEC.decode(buf.slice(0,4))!=='SPC1')throw new Error('formato');
     gj=JSON.parse(DEC.decode(await aesDes(SES.dk,buf.slice(4,16),buf.slice(16))));}catch(e){gj=null;}
   // 2) Si no, el polígono del repositorio privado de datos (se lee con el acceso de sincronización de la sesión).

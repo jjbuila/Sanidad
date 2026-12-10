@@ -502,7 +502,7 @@ function loteDe(lat,lng){if(!LOTES)return '';
 async function cargarCartografia(){
   const c=ACCESO.carto;if(!c)return;
   progreso(0.05,'Descargando la cartografía cifrada…');
-  const buf=new Uint8Array(await (await fetch('datos/'+(c.archivo||'carto.enc'))).arrayBuffer());
+  const buf=new Uint8Array(await (await dazLeerArchivoPaquete(c.archivo||'carto.enc')).arrayBuffer());
   if(DEC.decode(buf.slice(0,4))!=='SPC1')throw new Error('El archivo de cartografía no es válido.');
   const z=await JSZip.loadAsync(await aesDes(SES.dk,buf.slice(4,16),buf.slice(16)));
   LOTES=JSON.parse(await z.file('lotes.geojson').async('string'));
@@ -1287,7 +1287,7 @@ async function entrar(){
 (async()=>{
   ponerBase();pintarLeyenda();
   msOpciones('est',ESTADOS.map(e=>({v:e.id,t:e.n})));
-  try{const r=await fetch('datos/acceso.json',{cache:'no-store'});if(r.ok){const j=await r.json();if(j.formato==='sanidad-acceso-1')ACCESO=j;}}catch(e){}
+  try{const x=await dazLeerAcceso('sanidad-acceso-1');if(x)ACCESO=x.a;}catch(e){} // plataforma Appscampo (lo publica el admin) o el del sitio
   if(!ACCESO){$('#lgMsg').style.color='var(--rojo)';$('#lgMsg').textContent='No se pudo leer el paquete de acceso. Verifique la conexión a internet.';return;}
   if(await restaurarSesion())await entrar();else setTimeout(()=>$('#lgU').focus(),200);
 })();

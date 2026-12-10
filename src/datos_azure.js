@@ -62,3 +62,43 @@ async function dazGh(ruta,{method='GET',body,accept=''}={}){
     return dazResp({sha:s,files});}
   return dazResp({message:'Operación no disponible en la plataforma de datos: '+p},501);
 }
+/* ---------- Paquete de acceso publicado en la plataforma (usuarios, roles y cartografía cifrados; sin manejar archivos) ----------
+   El sitio trae datos/plataforma.json {url,app} (no es secreto). Los administradores publican el paquete desde admin.html
+   directamente en la plataforma (/api/<app>/paquete/...); la App, el visor y la página de prueba lo leen de allí.
+   Si la plataforma aún no tiene paquete, se usa el del sitio (datos/acceso.json). Sin conexión, cada página usa su copia guardada. */
+let DAZ_PLAT;  // undefined = sin consultar; null = el sitio no usa la plataforma
+async function dazPlataforma(){
+  if(DAZ_PLAT!==undefined)return DAZ_PLAT;
+  let r;try{r=await fetch('datos/plataforma.json',{cache:'no-store'});}catch(e){return null;} // sin conexión: se vuelve a intentar
+  let j=null;try{j=r.ok?await r.json():null;}catch(e){}
+  DAZ_PLAT=j&&j.url&&j.app?{url:String(j.url).replace(/\/+$/,''),app:String(j.app)}:null;return DAZ_PLAT;}
+const dazUrlPaquete=(p,nombre)=>`${p.url}/${encodeURIComponent(p.app)}/paquete/${nombre}`;
+/* -> {a, texto, fuente:'plataforma'|'sitio'} o null (sin conexión, o ningún paquete del formato indicado).
+   Si la plataforma existe pero no responde, devuelve null (no se cae a una copia más vieja del sitio). */
+async function dazLeerAcceso(formato){
+  const p=await dazPlataforma();
+  if(p){let r=null;try{r=await fetch(dazUrlPaquete(p,'acceso.json'),{cache:'no-store'});}catch(e){return null;}
+    if(r.ok){const texto=await r.text();try{const a=JSON.parse(texto);if(a&&a.formato===formato)return {a,texto,fuente:'plataforma'};}catch(e){}}
+    else if(r.status!==404)return null;}
+  try{const r=await fetch('datos/acceso.json',{cache:'no-store'});if(r.ok){const texto=await r.text();const a=JSON.parse(texto);if(a&&a.formato===formato)return {a,texto,fuente:'sitio'};}}catch(e){}
+  return null;}
+/* Archivo cifrado del paquete (carto.enc, plantacion.enc, vias.enc): de la plataforma si allí está publicado; si no, del sitio. */
+async function dazLeerArchivoPaquete(nombre,opt={}){
+  const p=await dazPlataforma();
+  if(p){try{const r=await fetch(dazUrlPaquete(p,nombre),{cache:'no-cache',...opt});if(r.ok)return r;}catch(e){}}
+  return fetch('datos/'+nombre,opt);}
+/* Publica un archivo del paquete con la clave de administración. base: huella sha256 del acceso.json que se editó ('nuevo' si no había). */
+async function dazPublicarPaquete(nombre,datos,claveAdmin,base){
+  const p=await dazPlataforma();if(!p)throw new Error('Este sitio no está conectado a la plataforma de datos.');
+  let r;try{r=await fetch(dazUrlPaquete(p,nombre),{method:'PUT',cache:'no-store',body:typeof datos==='string'?new TextEncoder().encode(datos):datos,
+    headers:{'x-admin-clave':claveAdmin,'Content-Type':'application/octet-stream',...(base?{'x-base-sha256':base}:{})}});}
+  catch(e){throw new Error('No hay conexión con la plataforma de datos.');}
+  let j={};try{j=await r.json();}catch(e){}
+  if(r.status===409)throw Object.assign(new Error('Otro administrador publicó cambios mientras usted editaba. Vuelva a pulsar INGRESAR y repita sus cambios.'),{status:409});
+  if(r.status===401)throw Object.assign(new Error('La clave de administración no es válida.'),{status:401});
+  if(!r.ok)throw Object.assign(new Error(`Plataforma de datos (${r.status}) ${j.error||''}`),{status:r.status});
+  return j;}
+async function dazVerificarAdmin(claveAdmin){
+  const p=await dazPlataforma();if(!p)return false;
+  try{const r=await fetch(`${p.url}/${encodeURIComponent(p.app)}/paquete`,{headers:{'x-admin-clave':claveAdmin},cache:'no-store'});return r.ok;}catch(e){return false;}}
+async function dazHuella(texto){const h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(texto));return Array.from(new Uint8Array(h),b=>b.toString(16).padStart(2,'0')).join('');}

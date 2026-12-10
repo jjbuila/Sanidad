@@ -337,7 +337,7 @@ const deB64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 const aB64=u=>{let s='';u.forEach(b=>s+=String.fromCharCode(b));return btoa(s);};
 let ACCESO=null,GH=null,YO=null,USUARIOS=[];
 const bonito=n=>String(n||'').toLowerCase().replace(/(^|[\s-])(\p{L})/gu,(m,a,b)=>a+b.toUpperCase());
-async function cargarAcceso(){if(ACCESO)return ACCESO;const r=await fetch('datos/acceso.json',{cache:'no-store'});if(!r.ok)throw new Error('No se pudo leer el paquete de acceso. Revise la conexión.');ACCESO=await r.json();return ACCESO;}
+async function cargarAcceso(){if(ACCESO)return ACCESO;const x=await dazLeerAcceso('sanidad-acceso-1');if(!x)throw new Error('No se pudo leer el paquete de acceso. Revise la conexión.');ACCESO=x.a;return ACCESO;}
 async function aesDes(llave,iv,ct){return new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv},llave,ct));}
 async function abrir(u,dkRaw){
   const e=ACCESO.usuarios.find(x=>x.u===u);if(!e)throw new Error('El usuario ya no está autorizado.');

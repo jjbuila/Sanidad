@@ -121,14 +121,16 @@ table.usuarios td{font-size:13.5px}
   <!-- ================= EDITAR ================= -->
   <section id="editar" hidden>
     <div class="tarjeta">
-      <h2><span class="paso">1</span>Abrir paquete</h2>
-      <label>Archivo <code>acceso.json</code> actual</label><input type="file" id="eArchivo" accept=".json">
+      <h2><span class="paso">1</span>Iniciar sesión</h2>
+      <p class="tenue" id="eAbrirTxt" style="margin:0 0 6px">Ingrese con su usuario de administrador.</p>
       <div class="fila">
         <div><label>Usuario administrador</label><input type="text" id="eUser" autocapitalize="none"></div>
         <div><label>Contraseña</label><input type="password" id="eClave"></div>
       </div>
-      <button class="btn prim" id="eAbrir" style="margin-top:12px">ABRIR</button>
+      <button class="btn prim" id="eAbrir" style="margin-top:12px">INGRESAR</button>
       <div class="err" id="eAbrirMsg"></div>
+      <details id="eArchivoBox" style="margin-top:10px"><summary class="tenue" style="cursor:pointer">Abrir desde un archivo <code>acceso.json</code> (opcional)</summary>
+        <input type="file" id="eArchivo" accept=".json" style="margin-top:6px"></details>
     </div>
     <div id="ePanel" hidden>
       <div class="tarjeta">
@@ -145,7 +147,7 @@ table.usuarios td{font-size:13.5px}
         <input type="file" id="eImportF" accept=".csv,.xlsx,.txt" hidden>
         <div id="eHistBox" class="form-usr" hidden></div>
         <div id="eForm" class="form-usr" hidden></div>
-        <p class="tenue" style="margin-top:10px">Los cambios quedan marcados como <b>pendientes</b> y se aplican al pulsar <b>GENERAR ARCHIVOS ACTUALIZADOS</b> (al final de esta página).</p>
+        <p class="tenue" style="margin-top:10px">Los cambios quedan marcados como <b>pendientes</b> y se aplican al pulsar <b id="eBotonTxt">GENERAR ARCHIVOS ACTUALIZADOS</b> (al final de esta página).</p>
       </div>
       <div class="tarjeta">
         <h2>Token y repositorio</h2>
@@ -160,7 +162,7 @@ table.usuarios td{font-size:13.5px}
       </div>
       <div class="tarjeta">
         <h2>Destino de los datos</h2>
-        <p class="tenue">Dónde guardan y leen los datos la App, el visor y este administrador. Con <b>Plataforma Appscampo (Azure)</b> se usan las mismas rutas de archivo que en GitHub; el token de GitHub se conserva por si hay que volver atrás. El cambio se aplica al publicar el nuevo <code>acceso.json</code>.</p>
+        <p class="tenue">Dónde guardan y leen los datos la App, el visor y este administrador. Con <b>Plataforma Appscampo (Azure)</b> se usan las mismas rutas de archivo que en GitHub; el token de GitHub se conserva por si hay que volver atrás. El cambio se aplica al guardar (botón del final de la página).</p>
         <select id="eDestino"><option value="github">GitHub (repositorio de datos)</option><option value="azure">Plataforma Appscampo (Azure)</option></select>
         <div class="fila" style="margin-top:8px">
           <div style="flex:3"><label>URL de la API de datos</label><input type="text" id="eAzUrl" placeholder="https://func-appscampo-qa.azurewebsites.net/api"></div>
@@ -200,6 +202,12 @@ table.usuarios td{font-size:13.5px}
         <button class="btn" id="rAbrir">Abrir el editor del formulario</button>
         <div id="rEditor" hidden></div>
         <div class="err" id="rMsg"></div>
+      </div>
+      <div class="tarjeta" id="ePubBox" hidden>
+        <h2>Permiso para publicar</h2>
+        <p class="tenue" id="ePubTxt" style="margin:0 0 6px"></p>
+        <div class="fila" id="ePubClaveFila" hidden><input type="password" id="ePubClave" placeholder="Clave de administración de la plataforma" autocomplete="off" style="flex:3"><button class="btn" id="ePubProbar" style="flex:1">Verificar</button></div>
+        <div class="err" id="ePubMsg"></div>
       </div>
       <div class="tarjeta">
         <button class="btn nar" id="eGuardar">GENERAR ARCHIVOS ACTUALIZADOS</button>
@@ -287,6 +295,46 @@ async function dazGh(ruta,{method='GET',body,accept=''}={}){
     return dazResp({sha:s,files});}
   return dazResp({message:'Operación no disponible en la plataforma de datos: '+p},501);
 }
+/* ---------- Paquete de acceso publicado en la plataforma (usuarios, roles y cartografía cifrados; sin manejar archivos) ----------
+   El sitio trae datos/plataforma.json {url,app} (no es secreto). Los administradores publican el paquete desde admin.html
+   directamente en la plataforma (/api/<app>/paquete/...); la App, el visor y la página de prueba lo leen de allí.
+   Si la plataforma aún no tiene paquete, se usa el del sitio (datos/acceso.json). Sin conexión, cada página usa su copia guardada. */
+let DAZ_PLAT;  // undefined = sin consultar; null = el sitio no usa la plataforma
+async function dazPlataforma(){
+  if(DAZ_PLAT!==undefined)return DAZ_PLAT;
+  let r;try{r=await fetch('datos/plataforma.json',{cache:'no-store'});}catch(e){return null;} // sin conexión: se vuelve a intentar
+  let j=null;try{j=r.ok?await r.json():null;}catch(e){}
+  DAZ_PLAT=j&&j.url&&j.app?{url:String(j.url).replace(/\/+$/,''),app:String(j.app)}:null;return DAZ_PLAT;}
+const dazUrlPaquete=(p,nombre)=>`${p.url}/${encodeURIComponent(p.app)}/paquete/${nombre}`;
+/* -> {a, texto, fuente:'plataforma'|'sitio'} o null (sin conexión, o ningún paquete del formato indicado).
+   Si la plataforma existe pero no responde, devuelve null (no se cae a una copia más vieja del sitio). */
+async function dazLeerAcceso(formato){
+  const p=await dazPlataforma();
+  if(p){let r=null;try{r=await fetch(dazUrlPaquete(p,'acceso.json'),{cache:'no-store'});}catch(e){return null;}
+    if(r.ok){const texto=await r.text();try{const a=JSON.parse(texto);if(a&&a.formato===formato)return {a,texto,fuente:'plataforma'};}catch(e){}}
+    else if(r.status!==404)return null;}
+  try{const r=await fetch('datos/acceso.json',{cache:'no-store'});if(r.ok){const texto=await r.text();const a=JSON.parse(texto);if(a&&a.formato===formato)return {a,texto,fuente:'sitio'};}}catch(e){}
+  return null;}
+/* Archivo cifrado del paquete (carto.enc, plantacion.enc, vias.enc): de la plataforma si allí está publicado; si no, del sitio. */
+async function dazLeerArchivoPaquete(nombre,opt={}){
+  const p=await dazPlataforma();
+  if(p){try{const r=await fetch(dazUrlPaquete(p,nombre),{cache:'no-cache',...opt});if(r.ok)return r;}catch(e){}}
+  return fetch('datos/'+nombre,opt);}
+/* Publica un archivo del paquete con la clave de administración. base: huella sha256 del acceso.json que se editó ('nuevo' si no había). */
+async function dazPublicarPaquete(nombre,datos,claveAdmin,base){
+  const p=await dazPlataforma();if(!p)throw new Error('Este sitio no está conectado a la plataforma de datos.');
+  let r;try{r=await fetch(dazUrlPaquete(p,nombre),{method:'PUT',cache:'no-store',body:typeof datos==='string'?new TextEncoder().encode(datos):datos,
+    headers:{'x-admin-clave':claveAdmin,'Content-Type':'application/octet-stream',...(base?{'x-base-sha256':base}:{})}});}
+  catch(e){throw new Error('No hay conexión con la plataforma de datos.');}
+  let j={};try{j=await r.json();}catch(e){}
+  if(r.status===409)throw Object.assign(new Error('Otro administrador publicó cambios mientras usted editaba. Vuelva a pulsar INGRESAR y repita sus cambios.'),{status:409});
+  if(r.status===401)throw Object.assign(new Error('La clave de administración no es válida.'),{status:401});
+  if(!r.ok)throw Object.assign(new Error(`Plataforma de datos (${r.status}) ${j.error||''}`),{status:r.status});
+  return j;}
+async function dazVerificarAdmin(claveAdmin){
+  const p=await dazPlataforma();if(!p)return false;
+  try{const r=await fetch(`${p.url}/${encodeURIComponent(p.app)}/paquete`,{headers:{'x-admin-clave':claveAdmin},cache:'no-store'});return r.ok;}catch(e){return false;}}
+async function dazHuella(texto){const h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(texto));return Array.from(new Uint8Array(h),b=>b.toString(16).padStart(2,'0')).join('');}
 
 'use strict';
 const ITER=600000,FORMATO='sanidad-acceso-1';
@@ -308,7 +356,10 @@ async function cifrar(llave,bytes){const iv=rnd(12);const ct=await crypto.subtle
 async function descifrar(llave,o){return new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:deB64(o.iv)},llave,deB64(o.ct)));}
 async function entradaUsuario(dk,dkRaw,u,nombre,rol,clave,extra){
   const salt=rnd(16);const k=await kek(clave,salt);const w=await cifrar(k,dkRaw);
-  return {u,salt:b64(salt),iv:w.iv,ct:w.ct,meta:await cifrar(dk,enc.encode(JSON.stringify({...(extra||{}),nombre,rol})))}; // conserva cargo, labores y demás datos
+  const e={u,salt:b64(salt),iv:w.iv,ct:w.ct,meta:await cifrar(dk,enc.encode(JSON.stringify({...(extra||{}),nombre,rol})))}; // conserva cargo, labores y demás datos
+  // Cuentas privilegiadas: la clave de administración de la plataforma (permite publicar) viaja cifrada con SU contraseña.
+  if(ED.claveAdmin&&ROLES_PRIV.includes(rol)&&!(extra&&extra.inactivo))e.adm=await cifrar(k,enc.encode(ED.claveAdmin));
+  return e;
 }
 /* Límite de la plantación: GeoJSON (Polygon/MultiPolygon, WGS84) cifrado en formato SPC1, igual que vias.enc. */
 async function cifrarPlantacion(dk,file){
@@ -373,13 +424,15 @@ function leerFilas(tbody,existentes){
   return out;
 }
 function csvCredenciales(lista){return '﻿usuario;nombre;rol;contraseña\r\n'+lista.map(x=>[x.u,x.nombre,x.rol,x.clave].join(';')).join('\r\n');}
-function mostrarResultado(cont,archivos,lista){
+function mostrarResultado(cont,archivos,lista,publicado){
   cont.hidden=false;
   /* archivos: [{nombre, datos}] — un botón por archivo: el navegador puede bloquear la 2.ª descarga automática, pero nunca una pedida con un clic */
-  cont.innerHTML=`<div class="ok">✅ Archivos generados: ${archivos.map(a=>`<code>${a.nombre}</code>`).join(' ')}.<br>
+  cont.innerHTML=(publicado?`<div class="ok">✅ Cambios guardados y publicados en la plataforma. Los celulares los toman la próxima vez que abran la aplicación con internet; el visor, al volver a ingresar.
+    <details style="margin-top:6px"><summary style="cursor:pointer">Copia de respaldo (opcional)</summary><div class="fila" style="margin:8px 0">${archivos.map((a,i)=>`<button class="btn chico" data-dl="${i}">⬇ ${a.nombre}</button>`).join('')}</div></details></div>`
+    :`<div class="ok">✅ Archivos generados: ${archivos.map(a=>`<code>${a.nombre}</code>`).join(' ')}.<br>
     Si alguno no se descargó solo (el navegador suele bloquear la segunda descarga), use su botón:
     <div class="fila" style="margin:8px 0">${archivos.map((a,i)=>`<button class="btn chico" data-dl="${i}">⬇ ${a.nombre}</button>`).join('')}</div>
-    Súbalos al repositorio <b>Sanidad</b> dentro de la carpeta <code>datos/</code> (reemplazando los anteriores). Los celulares los tomarán la próxima vez que abran la aplicación con internet.</div>
+    Súbalos al repositorio <b>Sanidad</b> dentro de la carpeta <code>datos/</code> (reemplazando los anteriores). Los celulares los tomarán la próxima vez que abran la aplicación con internet.</div>`)+`
     ${lista.length?`<button class="btn" id="dlCred">Descargar credenciales para entregar (CSV)</button>
     <p class="tenue">⚠️ El CSV contiene contraseñas en texto plano: entréguelas de forma personal y elimínelo después.</p>`:''}`;
   cont.querySelectorAll('[data-dl]').forEach(b=>b.onclick=()=>{const a=archivos[+b.dataset.dl];descargar(a.datos,a.nombre,a.tipo);});
@@ -440,14 +493,21 @@ function metaDe(x){const m={...x};for(const k of ['u','clave','nuevo'])delete m[
 $('#eAbrir').onclick=async()=>{
   const msg=$('#eAbrirMsg');msg.textContent='';
   try{
-    const f=$('#eArchivo').files[0];if(!f)throw new Error('Seleccione el archivo acceso.json.');
-    const a=JSON.parse(await f.text());if(a.formato!==FORMATO)throw new Error('El archivo no es un paquete de acceso de Sanidad Vegetal.');
-    const u=$('#eUser').value.trim().toLowerCase();const e=a.usuarios.find(x=>x.u===u);if(!e)throw new Error('Usuario o contraseña incorrectos.');
+    const f=$('#eArchivo').files[0];let a,texto,fuente;
     $('#eAbrir').disabled=true;$('#eAbrir').textContent='Verificando…';
+    if(f){texto=await f.text();a=JSON.parse(texto);fuente='archivo';}
+    else{const x=await dazLeerAcceso(FORMATO);if(!x)throw new Error('No se pudo leer el paquete de acceso. Revise la conexión a internet.');a=x.a;texto=x.texto;fuente=x.fuente;}
+    if(a.formato!==FORMATO)throw new Error('El archivo no es un paquete de acceso de Sanidad Vegetal.');
+    const u=$('#eUser').value.trim().toLowerCase();const e=a.usuarios.find(x=>x.u===u);if(!e)throw new Error('Usuario o contraseña incorrectos.');
     const k=await kek($('#eClave').value,deB64(e.salt));let dkRaw;
     try{dkRaw=await descifrar(k,{iv:e.iv,ct:e.ct});}catch(_){throw new Error('Usuario o contraseña incorrectos.');}
     const dk=await llaveDatos(dkRaw);const meta=JSON.parse(dec.decode(await descifrar(dk,e.meta)));
     if(!ROLES_PRIV.includes(meta.rol))throw new Error('Este usuario no es administrador.');   // administrador, analista de datos (mismos permisos) o super administrador
+    if(meta.inactivo)throw new Error('Su usuario está suspendido.');
+    // Publicación directa en la plataforma: huella de lo que se editó (para no pisar cambios de otro administrador) y llave de publicación.
+    ED.plat=await dazPlataforma();ED.fuente=fuente;ED.base=fuente==='plataforma'?await dazHuella(texto):fuente==='sitio'?'nuevo':null;
+    ED.miK=k;ED.claveAdmin=null;ED.admPropia=false;
+    if(e.adm)try{ED.claveAdmin=dec.decode(await descifrar(k,e.adm));ED.admPropia=true;}catch(_){}
     ED.acceso=a;ED.dk=dk;ED.dkRaw=dkRaw;ED.eliminar.clear();ED.claves.clear();ED.cambios.clear();ED.nuevos=[];$('#eForm').hidden=true;
     ED.lista=[];ED.orig={};for(const x of a.usuarios){const m=JSON.parse(dec.decode(await descifrar(dk,x.meta)));ED.lista.push({u:x.u,...m});ED.orig[x.u]=JSON.stringify(metaDe({u:x.u,...m}));}
     ED.yo={u,rol:meta.rol};ED.haySuper=ED.lista.some(x=>x.rol==='superadmin'&&!x.inactivo);
@@ -455,10 +515,10 @@ $('#eAbrir').onclick=async()=>{
     $('#eDestino').value=a.destino==='azure'?'azure':'github';$('#eAzUrl').value=(a.azure&&a.azure.url)||'';$('#eAzApp').value=(a.azure&&a.azure.app)||'';$('#eAzClave').value='';$('#eAzMsg').textContent=a.azure&&a.azure.clave?'Clave guardada (cifrada).':'';
     $('#eYo').innerHTML=`Sesión: <b>${esc(meta.nombre)}</b> · ${ROL_TXT[meta.rol]}${restringido()?' · <span class="tenue">las cuentas privilegiadas, el token y el repositorio los gestiona el super administrador</span>':''}`;
     $('#eOwner').value=a.repo.owner;$('#eRepo').value=a.repo.repo;$('#eRama').value=a.repo.rama;$('#eCartoVer').textContent=a.carto.version;$('#ePlantVer').textContent=a.plantacion?a.plantacion.version:'sin cargar';
-    pintarLista();$('#ePanel').hidden=false;EDR.cfg=null;EDR.abierto=false;$('#rEditor').hidden=true;$('#rAbrir').textContent='Abrir el editor del formulario';
+    pintarPublicacion();pintarLista();$('#ePanel').hidden=false;EDR.cfg=null;EDR.abierto=false;$('#rEditor').hidden=true;$('#rAbrir').textContent='Abrir el editor del formulario';
     cargarFormulario().catch(()=>{$('#rVer').textContent='—';});EDA.cfg=null;EDA.abierto=false;$('#aEditor').hidden=true;
   }catch(e){msg.textContent='❌ '+e.message;}
-  finally{$('#eAbrir').disabled=false;$('#eAbrir').textContent='ABRIR';}
+  finally{$('#eAbrir').disabled=false;$('#eAbrir').textContent='INGRESAR';}
 };
 function todos(){return ED.lista.concat(ED.nuevos);}
 function pintarLista(){
@@ -473,9 +533,10 @@ function pintarLista(){
   $('#eLista').innerHTML=vis.map(x=>{const del=ED.eliminar.has(x.u),nueva=ED.claves.get(x.u);
     const est=del?'<span class="sello sus">SE ELIMINARÁ</span>':x.nuevo?'<span class="sello nuevo">NUEVO</span>':x.inactivo?'<span class="sello sus">SUSPENDIDO</span>':'<span class="sello act">ACTIVO</span>';
     const pend=!x.nuevo&&!del&&(ED.cambios.has(x.u)||nueva)?' <span class="sello cambio">CAMBIOS</span>':'';
+    const sinLlave=ED.plat&&ED.claveAdmin&&ROLES_PRIV.includes(x.rol)&&!x.inactivo&&!x.nuevo&&!del&&!nueva&&!tieneLlave(x.u)?' <span class="sello sus" title="No puede publicar desde el administrador hasta que se le asigne una contraseña nueva">SIN LLAVE</span>':'';
     const lab=laboresDe(x).map(l=>LAB_TXT[l]+(l==='cirugia'&&x.rol_cirugia?` (${x.rol_cirugia})`:'')+(l==='erradicacion'&&x.rol_erradicacion?` (${ROL_ERR_TXT[x.rol_erradicacion]||x.rol_erradicacion})`:'')).join(', ')+(x.labores&&x.labores.length?'':' <span class="tenue">(por defecto)</span>');
     return `<tr style="${del?'opacity:.45;text-decoration:line-through':''}"><td><b>${esc(x.u)}</b></td><td>${esc(x.nombre)}${x.identificacion?`<br><span class="tenue">CC ${esc(x.identificacion)}</span>`:''}</td>
-      <td>${esc(x.cargo||'—')}</td><td>${ROL_TXT[x.rol]||esc(x.rol)}</td><td>${lab}</td><td>${est}${pend}</td>
+      <td>${esc(x.cargo||'—')}</td><td>${ROL_TXT[x.rol]||esc(x.rol)}</td><td>${lab}</td><td>${est}${pend}${sinLlave}</td>
       <td><div class="acciones">${!puedeGestionar(x)?'<span class="tenue">🔒 Solo el super administrador</span>':`${del?'':`<button class="btn chico" data-ed="${esc(x.u)}">Editar</button>`}
         ${x.nuevo||del?'':`<button class="btn chico" data-clave="${esc(x.u)}">${nueva?'✓ Nueva: '+esc(nueva):'Contraseña'}</button>`}
         ${x.nuevo||del?'':`<button class="btn chico" data-sus="${esc(x.u)}">${x.inactivo?'Reactivar':'Suspender'}</button>`}
@@ -812,6 +873,9 @@ $('#eGuardar').onclick=async()=>{
       else if(ED.cambios.has(x.u))usuarios.push({...x,meta:await cifrar(ED.dk,enc.encode(JSON.stringify(metaDe(m))))}); // solo cambian los datos, la contraseña se conserva
       else usuarios.push(x);}
     for(const x of nuevos)usuarios.push(await entradaUsuario(ED.dk,ED.dkRaw,x.u,x.nombre,x.rol,x.clave,metaDe(x)));
+    for(const x of usuarios){const m=ED.lista.find(y=>y.u===x.u)||nuevos.find(y=>y.u===x.u);  // llave de publicación
+      if(!m||!ROLES_PRIV.includes(m.rol)||m.inactivo)delete x.adm;
+      else if(x.u===ED.yo.u&&ED.claveAdmin&&!ED.claves.has(x.u))x.adm=await cifrar(ED.miK,enc.encode(ED.claveAdmin));}
     a.usuarios=usuarios;a.repo={owner:$('#eOwner').value.trim(),repo:$('#eRepo').value.trim(),rama:$('#eRama').value.trim()||'main'};
     const t=$('#eToken').value.trim();if(t){if(!/^(github_pat_|ghp_)/.test(t))throw new Error('El token debe empezar por github_pat_.');a.token=await cifrar(ED.dk,enc.encode(t));}
     { // destino de los datos: GitHub o plataforma Appscampo (Azure)
@@ -825,18 +889,47 @@ $('#eGuardar').onclick=async()=>{
     const fp=$('#ePlant').files[0];let plant=null;
     if(fp){plant=await cifrarPlantacion(ED.dk,fp);a.plantacion={archivo:'plantacion.enc',version:versionAhora(),tam:plant.bytes.length};}
     a.modificado=new Date().toISOString();
-    const arch=[{nombre:'acceso.json',datos:JSON.stringify(a,null,1),tipo:'application/json'},...(carto?[{nombre:'carto.enc',datos:new Blob([carto.bytes])}]:[]),...(plant?[{nombre:'plantacion.enc',datos:new Blob([plant.bytes])}]:[])];
-    for(const [i,x] of arch.entries()){if(i)await new Promise(r=>setTimeout(r,600));descargar(x.datos,x.nombre,x.tipo);}
+    const texto=JSON.stringify(a,null,1);
+    const arch=[{nombre:'acceso.json',datos:texto,tipo:'application/json'},...(carto?[{nombre:'carto.enc',datos:new Blob([carto.bytes])}]:[]),...(plant?[{nombre:'plantacion.enc',datos:new Blob([plant.bytes])}]:[])];
+    if(ED.plat){ // publicación directa en la plataforma Appscampo: sin archivos
+      if(!ED.claveAdmin)throw new Error('Su usuario aún no tiene permiso para publicar: vea «Permiso para publicar», arriba de este botón.');
+      bt.textContent='Publicando…';
+      if(ED.base&&ED.base!=='nuevo'&&(carto||plant)){const x=await dazLeerAcceso(FORMATO);   // antes de subir la cartografía: que nadie haya publicado entretanto
+        if(!x||x.fuente!=='plataforma')throw new Error('No hay conexión con la plataforma de datos.');
+        if(await dazHuella(x.texto)!==ED.base)throw new Error('Otro administrador publicó cambios mientras usted editaba. Vuelva a pulsar INGRESAR y repita sus cambios.');}
+      if(carto)await dazPublicarPaquete('carto.enc',carto.bytes,ED.claveAdmin);
+      if(plant)await dazPublicarPaquete('plantacion.enc',plant.bytes,ED.claveAdmin);
+      await dazPublicarPaquete('acceso.json',texto,ED.claveAdmin,ED.base);
+      ED.base=await dazHuella(texto);ED.fuente='plataforma';ED.admPropia=!!(a.usuarios.find(x=>x.u===ED.yo.u)||{}).adm;
+      $('#eCarto').value='';$('#ePlant').value='';
+    }else for(const [i,x] of arch.entries()){if(i)await new Promise(r=>setTimeout(r,600));descargar(x.datos,x.nombre,x.tipo);}
     const entregar=nuevos.concat(Array.from(ED.claves,([u,clave])=>{const m=ED.lista.find(y=>y.u===u);return {u,nombre:m.nombre,rol:m.rol,clave};}));
-    mostrarResultado($('#eOk'),arch,entregar);
-    ED.acceso=a;
+    mostrarResultado($('#eOk'),arch,entregar,!!ED.plat);
+    ED.acceso=a;pintarPublicacion();
     const cambiosH=cambiosUsuarios();registrarHistorial(cambiosH).catch(e=>{msg.textContent='⚠ Archivos generados, pero no se pudo guardar el historial de cambios: '+e.message;});
     // El paquete descargado pasa a ser el actual: los cambios ya quedaron aplicados
     for(const x of ED.nuevos){delete x.clave;delete x.nuevo;ED.lista.push(x);}ED.nuevos=[];
     ED.lista=ED.lista.filter(x=>!ED.eliminar.has(x.u));ED.eliminar.clear();ED.claves.clear();ED.cambios.clear();ED.orig={};for(const x of ED.lista)ED.orig[x.u]=JSON.stringify(metaDe(x));pintarLista();
   }catch(e){msg.textContent='❌ '+e.message;}
-  finally{bt.disabled=false;bt.textContent='GENERAR ARCHIVOS ACTUALIZADOS';}
+  finally{bt.disabled=false;bt.textContent=textoBoton();}
 };
+/* ---------- Publicación directa en la plataforma Appscampo (sin subir ni descargar archivos) ---------- */
+const textoBoton=()=>ED.plat?'GUARDAR Y PUBLICAR':'GENERAR ARCHIVOS ACTUALIZADOS';
+const tieneLlave=u=>u===(ED.yo&&ED.yo.u)?!!ED.claveAdmin:!!((ED.acceso.usuarios.find(e=>e.u===u)||{}).adm);
+function pintarPublicacion(){
+  $('#eGuardar').textContent=$('#eBotonTxt').textContent=textoBoton();$('#ePubBox').hidden=!ED.plat;if(!ED.plat)return;
+  const ok=!!ED.claveAdmin;$('#ePubMsg').textContent='';
+  $('#ePubTxt').innerHTML=ok?`🔑 Su usuario puede guardar y publicar los cambios directamente (plataforma Appscampo · ${esc(ED.plat.app)}).${ED.admPropia?'':' Su llave quedará guardada, cifrada con su contraseña, al publicar.'}`
+    :`Su usuario aún no tiene la llave para publicar. Pídale al super administrador que le asigne una contraseña nueva o, por única vez, escriba la clave de administración de la plataforma (Key Vault: <code>clave-admin-${esc(ED.plat.app)}</code>).`;
+  $('#ePubClaveFila').hidden=ok;}
+$('#ePubProbar').onclick=async()=>{const m=$('#ePubMsg'),c=$('#ePubClave').value.trim();if(!c){m.textContent='Escriba la clave.';return;}
+  m.textContent='Verificando…';
+  if(await dazVerificarAdmin(c)){ED.claveAdmin=c;ED.admPropia=false;$('#ePubClave').value='';pintarPublicacion();pintarLista();}
+  else m.textContent='❌ La clave no es válida o no hay conexión con la plataforma.';};
+dazPlataforma().then(p=>{ED.plat=p;if(!p)return;   // sitio conectado a la plataforma: se entra directo a usuarios y configuración
+  const b=$('#tabs [data-t=editar]');b.textContent='Usuarios y configuración';b.click();
+  $('#eAbrirTxt').textContent='Ingrese con su usuario de administrador: los usuarios y la configuración se cargan directamente de la plataforma, sin archivos.';
+  $('#eGuardar').textContent=$('#eBotonTxt').textContent=textoBoton();});
 </script>
 </body>
 </html>
