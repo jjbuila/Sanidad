@@ -92,7 +92,7 @@ table.usuarios td{font-size:13.5px}
         <div><label>Rama</label><input type="text" id="cRama" value="main"></div>
       </div>
       <label>Token de acceso (fine-grained, Contents: Read and write)</label>
-      <div class="fila"><input type="password" id="cToken" placeholder="github_pat_…" autocomplete="off" style="flex:3"><button class="btn" id="cProbar" style="flex:1">Probar token</button></div>
+      <div class="fila"><input type="password" id="cToken" placeholder="github_pat_…" autocomplete="new-password" data-lpignore="true" style="flex:3"><button class="btn" id="cProbar" style="flex:1">Probar token</button></div>
       <div class="err" id="cTokenMsg"></div>
     </div>
     <div class="tarjeta">
@@ -154,7 +154,7 @@ table.usuarios td{font-size:13.5px}
           <div><label>Rama</label><input type="text" id="eRama"></div>
         </div>
         <label>Nuevo token (déjelo vacío para conservar el actual)</label>
-        <div class="fila"><input type="password" id="eToken" placeholder="github_pat_…" autocomplete="off" style="flex:3"><button class="btn" id="eProbar" style="flex:1">Probar token</button></div>
+        <div class="fila"><input type="password" id="eToken" placeholder="github_pat_…" autocomplete="new-password" data-lpignore="true" style="flex:3"><button class="btn" id="eProbar" style="flex:1">Probar token</button></div>
         <div class="err" id="eTokenMsg"></div>
       </div>
       <div class="tarjeta">
@@ -166,7 +166,7 @@ table.usuarios td{font-size:13.5px}
           <div style="flex:1"><label>App</label><input type="text" id="eAzApp" placeholder="polinizacion"></div>
         </div>
         <label>Clave de la app (déjela vacía para conservar la actual)</label>
-        <div class="fila"><input type="password" id="eAzClave" autocomplete="off" style="flex:3"><button class="btn" id="eAzProbar" style="flex:1">Probar conexión</button></div>
+        <div class="fila"><input type="password" id="eAzClave" autocomplete="new-password" data-lpignore="true" style="flex:3"><button class="btn" id="eAzProbar" style="flex:1">Probar conexión</button></div>
         <div class="err" id="eAzMsg"></div>
       </div>
       <div class="tarjeta">
@@ -203,7 +203,7 @@ table.usuarios td{font-size:13.5px}
       <div class="tarjeta" id="ePubBox" hidden>
         <h2>Permiso para publicar</h2>
         <p class="tenue" id="ePubTxt" style="margin:0 0 6px"></p>
-        <div class="fila" id="ePubClaveFila" hidden><input type="password" id="ePubClave" placeholder="Clave de administración de la plataforma" autocomplete="off" style="flex:3"><button class="btn" id="ePubProbar" style="flex:1">Verificar</button></div>
+        <div class="fila" id="ePubClaveFila" hidden><input type="password" id="ePubClave" placeholder="Clave de administración de la plataforma" autocomplete="new-password" data-lpignore="true" style="flex:3"><button class="btn" id="ePubProbar" style="flex:1">Verificar</button></div>
         <div class="err" id="ePubMsg"></div>
       </div>
       <div class="tarjeta">
@@ -764,6 +764,7 @@ $('#eGuardar').onclick=async()=>{
       if(url||app||cl){if(!/^https:\/\/[^\s]+$/.test(url))throw new Error('La URL de la API de datos debe empezar por https://');if(!/^[a-z0-9_-]{2,30}$/.test(app))throw new Error('Escriba el nombre de la app en la plataforma (por ejemplo polinizacion).');
         a.azure={url,app,clave:cl?await cifrar(ED.dk,enc.encode(cl)):(a.azure&&a.azure.clave)||null};}
       if(dst==='azure'&&!(a.azure&&a.azure.url&&a.azure.clave))throw new Error('Para usar la plataforma Azure complete la URL, la app y la clave.');
+      if(ED.plat&&dst!=='azure'&&!confirm('El destino de los datos quedó en GitHub: la App y el visor guardarán en el repositorio de GitHub, no en la plataforma Azure.\n\n¿Publicar así?'))throw new Error('Publicación cancelada: revise «Destino de los datos».');
       a.destino=dst==='azure'?'azure':'github';}
     const files=Array.from($('#eCarto').files||[]);let carto=null;
     if(files.length){carto=await cifrarCarto(ED.dk,files);a.carto={archivo:'carto.enc',version:versionAhora(),tam:carto.bytes.length,lotes:carto.lotes};}
