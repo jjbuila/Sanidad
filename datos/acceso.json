@@ -451,9 +451,29 @@
     "iv": "sTCwzclzX2soI+Ol",
     "ct": "JlapW074S3B5R6O/g84C7Ww1WnODlg+VAYKeMjAt7K9OZdfZPcn1C8DPVJEzTdS1Ft0iGpMURTWGCxskU6kczTLEjdr6Geb/wcGXxh0nstWXb2oiIyFqeByRDJXicMID9dru/QzwVxfin5Wy9A8xQtZz+aH/FgNTrRyqXAFze3QaKvYUDSB+QfgcfoepquHcQOhKl4UoZyxQfjuQauBwZoBlCi4="
    }
+  },
+  {
+   "u": "klocampo",
+   "salt": "VTF0xSjGWQckxqXeB08bZA==",
+   "iv": "RSRjk5YLOOkxwV9y",
+   "ct": "9KUcuDk0eGgOqGNaQdmPSguii+bxoePld99i4UHzaLRECwrupJTaOFZn6XeIAM+2",
+   "meta": {
+    "iv": "0yjqozwD+PxjMolA",
+    "ct": "nmP8cyFav+NjbBFDLmgEodvycwJz6UbrKaV4Eism+8sktjqKgRJqkaMYz34zaB50+YsEw74g0LsOrL+Z6PUE1NKwxGmMMLst3qVafLEq1fS0O9cIlb3iakQzcZSge7l23zcz7xGLOm8FrdnwPphkXNjzzkYmf7QUVw=="
+   }
+  },
+  {
+   "u": "13056637",
+   "salt": "vskObnaX2fxv/R6qkPZDFg==",
+   "iv": "D26FYGyBqksQ+RgX",
+   "ct": "iWh5L8yPasz9YDJnfV+iSKpw6vBFRWLGn2bTdsGwyflby9piY6FYiOB0UuxvEEWG",
+   "meta": {
+    "iv": "7BeMzRocYIRBK1IV",
+    "ct": "8Sg8tjcO1RMdxlGTo/AxqlDV8DiJyDwq4dyX1aKZ2fi5e5Z4lMDtaKG7dzTSa2hEskSR3hGu8y9JPUmgspMF0MT3z/HKXU4bBI3XX+tb6zUfTFx6B7hPpfTFOtAVp3W+wQEcXVk++jX8NVA/Ien3cAXUfT2QhmKBUMc48jj7ufymU7fscT0CGSS+mgM5xfmooMuzSooJkXQMcWQUqUklkYXHFjSsA6wq"
+   }
   }
  ],
- "modificado": "2026-11-15T21:15:53.667Z",
+ "modificado": "2026-12-03T18:50:53.424Z",
  "vias": {
   "archivo": "vias.enc",
   "version": "20261113-0043",
