@@ -27,6 +27,7 @@ window.Capacitor={isNativePlatform:()=>true,isPluginAvailable:n=>n==='Envio',Plu
     estado:async()=>cp(),
     confirmar:async o=>{__env.llam.push(['confirmar',o.ids]);__env.est.enviados=__env.est.enviados.filter(x=>!o.ids.includes(x));__env.est.rechazados=__env.est.rechazados.filter(x=>!o.ids.includes(x.id));return cp();},
     enviarAhora:async()=>{__env.llam.push(['ahora']);return cp();},
+    abrirRed:async o=>{__env.llam.push(['red',o.tipo]);return {abierto:true};},
     fijar:async o=>{__env.llam.push(['fijar',o.on]);return {fijada:o.on};},
     addListener:async(n,cb)=>{__env.cbs[n]=cb;return {remove:async()=>{}};}},
   Energia:{estado:async()=>({sinRestriccion:true,fabricante:'Xiaomi',modelo:'Redmi',android:34,activo:true}),solicitarSinRestriccion:L(),abrirInicioAutomatico:L(),abrirAhorroBateria:L(),abrirAjustesApp:L(),mantenerActivo:L()},
@@ -84,6 +85,17 @@ with sync_playwright() as p:
     check('«Ver el recorrido» abre el recorrido de esa jornada (la franja sigue avisando)', r['llamado'] == jid and not r['capa'] and r['banda'], r)
     r = pg.evaluate("""async()=>{__env.est.fijada=false;ENV.oculta=0;await envioRevisar();const t=document.querySelector('#envioCapa').innerText;__env.est.fijada=true;await envioRevisar();return t;}""")
     check('Si la App no quedó fijada, lo avisa y explica cómo activarlo', 'no quedó fijada' in r and 'Fijar aplicaciones' in r, r[:120])
+
+    # WiFi apagado: botón para activarlo desde la misma pantalla (solo activar: con WiFi encendido no hay botón)
+    r = pg.evaluate("""async()=>{const v=[];const ver=async(red,wifiOn)=>{__env.est.red=red;__env.est.wifiOn=wifiOn;ENV.oculta=0;await envioRevisar();
+        const c=document.querySelector('#envioCapa');const w=c.querySelector('#envioWifi');return {w:w?w.innerText:'',datos:!!c.querySelector('#envioDatos')};};
+      const a=await ver('sin',false);document.querySelector('#envioWifi').click();await new Promise(r=>setTimeout(r,150));
+      const b=await ver('datos',false),c=await ver('sin',true),d=await ver('wifi',true);__env.est.wifiOn=undefined;
+      return {a,b,c,d,llam:__env.llam.filter(x=>x[0]==='red').map(x=>x[1])};}""")
+    check('WiFi apagado y sin red: botón «Activar WiFi»', 'Activar WiFi' in r['a']['w'] and not r['a']['datos'], r['a'])
+    check('El botón abre el panel de WiFi de Android', r['llam'] == ['wifi'], r['llam'])
+    check('WiFi apagado con datos móviles: también ofrece activarlo', 'Activar WiFi' in r['b']['w'], r['b'])
+    check('WiFi encendido (con o sin red): no hay botón (no se puede apagar desde la App)', r['c']['w'] == '' and r['d']['w'] == '', r)
 
     # Atrás con datos pendientes
     r = pg.evaluate("async()=>{ENV.oculta=Date.now()+60000;envioPintar();const antes=!!document.querySelector('#envioCapa');__env.cbs.salida();await new Promise(r=>setTimeout(r,200));const c=document.querySelector('#envioCapa');return {antes,ahora:!!c,txt:c?c.innerText:''};}")

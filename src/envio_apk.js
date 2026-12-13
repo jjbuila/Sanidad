@@ -81,6 +81,7 @@ function envioPintar(){
     ${filas}
     <div><span style="display:inline-block;padding:3px 10px;border-radius:8px;font-size:13px;background:${conRed?'#123d2d':'#3d1414'};color:${conRed?'#5ee6b0':'#ff8a8a'}">${conRed?'📶':'⛔'} ${esc(red)}</span>
       ${e.servicio?'':'<span style="font-size:12px;color:#9fc4b4;margin-left:6px">iniciando…</span>'}</div>
+    ${e.wifiOn===false&&typeof p.abrirRed==='function'?`<button class="btn ${conRed?'':'prim'} ancho" id="envioWifi">📶 Activar WiFi</button>`:''}
     <div id="envioEstado" style="border:1px solid #1d3b30;border-radius:12px;padding:10px 12px"></div>
     <div style="font-size:13px;color:#9fc4b4">${e.tarde?'Desde las 12 m el celular intenta cada 30 segundos hasta lograrlo.':'Se envía apenas el celular detecte WiFi o datos. Desde las 12 m intentará cada 30 segundos.'}<br>Puede bloquear la pantalla: el envío sigue.</div>
     ${e.ultimoError?`<div style="font-size:12px;color:#ff9b9b">Último error: ${esc(e.ultimoError)}</div>`:''}
@@ -89,6 +90,9 @@ function envioPintar(){
       <button class="btn prim ancho grande" id="envioAhora">Enviar ahora</button>
       <button class="btn ancho" id="envioOcultar">Seguir usando la App</button></div>`;
   c.querySelector('#envioAhora').onclick=async()=>{ENV.aviso='';try{ENV.est=await p.enviarAhora();}catch(err){}toast('Intentando enviar…');envioPintar();setTimeout(()=>envioRevisar(),3000);};
+  const bw=c.querySelector('#envioWifi');if(bw)bw.onclick=async()=>{ENV.aviso='';
+    try{const r=await p.abrirRed({tipo:'wifi'});if(r&&r.wifiOn)toast('El WiFi ya está activo.',3000);}catch(err){toast('Abra los Ajustes del celular y active el WiFi.',5000);}
+    [3000,8000,15000].forEach(ms=>setTimeout(()=>envioRevisar(),ms));};
   c.querySelector('#envioOcultar').onclick=()=>{ENV.aviso='';ENV.oculta=Date.now()+3*60000;envioPintar();};
   c.querySelectorAll('[data-play]').forEach(b=>b.onclick=()=>{ENV.aviso='';ENV.oculta=Date.now()+5*60000;envioPintar();try{abrirPlay(b.dataset.play);}catch(err){}});
   envioReloj();}

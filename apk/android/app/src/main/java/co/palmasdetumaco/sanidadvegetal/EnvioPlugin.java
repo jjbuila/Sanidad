@@ -3,6 +3,11 @@ package co.palmasdetumaco.sanidadvegetal;
 import android.app.Activity;
 import android.app.ActivityManager;
 import android.content.Context;
+import android.content.BroadcastReceiver;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.net.wifi.WifiManager;
+import android.provider.Settings;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
@@ -52,6 +57,7 @@ public class EnvioPlugin extends Plugin {
         EnvioService.iniciar(getContext());
         avisarApp();
         // Al desbloquear el celular o volver a la App: si hay pendientes y no está fijada, se vuelve a fijar.
+        soltarOyenteWifi();
         ui.postDelayed(this::intentarFijar, 900);
     }
 
@@ -131,6 +137,59 @@ public class EnvioPlugin extends Plugin {
         call.resolve(estadoJs());
     }
 
+    private BroadcastReceiver oyenteWifi;
+
+    private boolean wifiOn() {
+        try { WifiManager wm = (WifiManager) getContext().getApplicationContext().getSystemService(Context.WIFI_SERVICE); return wm != null && wm.isWifiEnabled(); }
+        catch (Exception e) { return false; }
+    }
+
+    private void soltarOyenteWifi() {
+        if (oyenteWifi != null) { try { getContext().unregisterReceiver(oyenteWifi); } catch (Exception ignored) { } oyenteWifi = null; }
+    }
+
+    /** Solo para ACTIVAR el WiFi: si ya está activo no abre nada (así no se puede apagar desde la App). Desde Android 10 una App
+     *  no puede prender el WiFi sola, así que se abre el panel de WiFi de Android encima de la App; apenas el WiFi se activa,
+     *  la App vuelve al frente sola (tapa el panel para que no lo vuelvan a apagar). La App se suelta un momento de la fijación
+     *  (si no, Android no deja abrir el panel) y se vuelve a fijar en cuanto regresa. */
+    @PluginMethod
+    public void abrirRed(PluginCall call) {
+        final Activity a = getActivity();
+        if (a == null) { call.reject("sin actividad"); return; }
+        if (wifiOn()) { JSObject r = new JSObject(); r.put("abierto", false); r.put("wifiOn", true); call.resolve(r); return; }
+        a.runOnUiThread(() -> {
+            try {
+                soltarOyenteWifi();
+                oyenteWifi = new BroadcastReceiver() {
+                    @Override public void onReceive(Context c, Intent in) {
+                        if (in.getIntExtra(WifiManager.EXTRA_WIFI_STATE, -1) != WifiManager.WIFI_STATE_ENABLED) return;
+                        soltarOyenteWifi();
+                        ui.postDelayed(() -> {
+                            try {
+                                Intent v = new Intent(a, a.getClass());
+                                v.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                                a.startActivity(v);
+                            } catch (Exception ignored) { }
+                            EnvioService.ahora(getContext());
+                        }, 700);
+                    }
+                };
+                IntentFilter fl = new IntentFilter(WifiManager.WIFI_STATE_CHANGED_ACTION);
+                if (Build.VERSION.SDK_INT >= 33) getContext().registerReceiver(oyenteWifi, fl, Context.RECEIVER_EXPORTED);
+                else getContext().registerReceiver(oyenteWifi, fl);
+                ui.postDelayed(this::soltarOyenteWifi, 5 * 60_000L);
+                if (fijada()) a.stopLockTask();
+                ultimoPin = 0; // al volver se fija de inmediato (sin la pausa de 20 s)
+                Intent i = new Intent(Build.VERSION.SDK_INT >= 29 ? Settings.Panel.ACTION_WIFI : Settings.ACTION_WIFI_SETTINGS);
+                try { a.startActivity(i); } catch (Exception e) { a.startActivity(new Intent(Settings.ACTION_WIFI_SETTINGS)); }
+                JSObject r = new JSObject(); r.put("abierto", true); call.resolve(r);
+            } catch (Exception e) {
+                soltarOyenteWifi(); ultimoPin = 0; intentarFijar();
+                call.reject(e.getMessage());
+            }
+        });
+    }
+
     @PluginMethod
     public void fijar(PluginCall call) {
         boolean on = Boolean.TRUE.equals(call.getBoolean("on", false));
@@ -156,7 +215,7 @@ public class EnvioPlugin extends Plugin {
     }
 
     private JSObject estadoJs() {
-        try { JSObject o = JSObject.fromJSONObject(Bandeja.estado(getContext())); o.put("fijada", fijada()); return o; }
+        try { JSObject o = JSObject.fromJSONObject(Bandeja.estado(getContext())); o.put("fijada", fijada()); o.put("wifiOn", wifiOn()); return o; }
         catch (Exception e) { return new JSObject(); }
     }
 }
