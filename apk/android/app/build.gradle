@@ -48,6 +48,8 @@ dependencies {
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation project(':capacitor-android')
+    // Envío obligatorio: respaldo con red (también tras reiniciar el celular)
+    implementation 'androidx.work:work-runtime:2.10.1'
     // Reconocimiento de voz sin conexión (diagnóstico por voz)
     implementation 'com.alphacephei:vosk-android:0.3.75@aar'
     implementation 'net.java.dev.jna:jna:5.18.1@aar'

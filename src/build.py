@@ -52,6 +52,8 @@ html = html.replace('/*PLAGAS_APP_JS*/', leer(os.path.join(RAIZ, 'src', 'plagas_
 html = html.replace('/*HOJA_VIDA_APP_JS*/', leer(os.path.join(RAIZ, 'src', 'hoja_vida_app.js')), 1)
 DATOS_AZURE = leer(os.path.join(RAIZ, 'src', 'datos_azure.js'))
 html = html.replace('/*DATOS_AZURE_JS*/', DATOS_AZURE, 1)
+assert '/*ENVIO_APK_JS*/' in html
+html = html.replace('/*ENVIO_APK_JS*/', leer(os.path.join(RAIZ, 'src', 'envio_apk.js')), 1)  # envío obligatorio (APK)
 with open(os.path.join(RAIZ, 'index.html'), 'w', encoding='utf-8') as f:
     f.write(html)
 

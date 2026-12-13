@@ -1537,7 +1537,7 @@ async function finalizarJornada(modo){
     <h3>Secuencias por lote</h3>${tablaSecuencias(j.secuencias)}
     <h3>Recorrido por lote</h3>${tablaLotes(res,j)}
     <h3>Paradas</h3>${tablaParadas(par,j.resumen_paradas)}
-    <p class="tenue">Censadas ${num(c.hec)} de ${num(c.tot)} palmas seleccionadas. La jornada completa se sincronizará con GitHub en cuanto haya WiFi; después quedará bloqueada.</p>
+    <p class="tenue">Censadas ${num(c.hec)} de ${num(c.tot)} palmas seleccionadas. La jornada completa se enviará a Azure apenas haya red (WiFi o datos); después quedará bloqueada.</p>
     <button class="btn prim ancho" id="fPlay">${IC.play} Ver el recorrido del día</button>
     <button class="btn ancho" id="fSync">${IC.sync} Sincronizar ahora</button>`);
   $('#fPlay').onclick=()=>abrirPlay(j.id);
@@ -2913,7 +2913,7 @@ function tipoRed(){if(!navigator.onLine)return 'sin';const c=navigator.connectio
 function redPermitida(){const t=tipoRed();if(t==='sin'||t==='none')return false;if(!S.cfg.soloWifi)return true;return t==='wifi'||t==='ethernet'||t==='desconocida';}
 function programarSync(ms){clearTimeout(SYNC.t);SYNC.t=setTimeout(()=>sincronizar(false),ms||3000);}
 /* Solo se envía una jornada FINALIZADA con hora de fin, no sincronizada y que no sea la jornada en curso. */
-function jornadaLista(j){return !!j&&j.estado==='finalizada'&&!!j.fin&&j.sync!=='sincronizado'&&j.id!==S.cfg.jornadaActiva&&!(S.jornada&&j.id===S.jornada.id);}
+function jornadaLista(j){return !!j&&j.estado==='finalizada'&&!!j.fin&&j.sync!=='sincronizado'&&j.sync!=='bandeja'&&j.sync!=='rechazado'&&j.id!==S.cfg.jornadaActiva&&!(S.jornada&&j.id===S.jornada.id);}
 async function jornadasPorSincronizar(){return (await dbAll('jornadas')).filter(jornadaLista).sort((a,b)=>String(a.inicio).localeCompare(String(b.inicio)));}
 /* Un solo archivo GeoJSON por jornada: diagnósticos (puntos) + recorrido (línea) + datos de la jornada. */
 /* Descarga de recorridos del usuario: GeoJSON (recorrido + paradas + diagnósticos + resumen de la jornada), KML o puntos GPS en CSV. */
@@ -2950,17 +2950,18 @@ function geoJornada(j,regs,pts,ahora,archivoFotos){
 async function sincronizar(manual){
   if(SYNC.activo)return;
   if(!S.cfg.gh.token&&!DAZ.on){if(manual)toast('Inicie sesión para sincronizar.');return;}
-  if(!navigator.onLine){if(manual)toast('Sin conexión a internet.');estadoSync();return;}
-  if(Date.now()<SYNC.pausaHasta){if(manual)toast(`GitHub pidió esperar. Se reintentará a las ${fmtHora(SYNC.pausaHasta).slice(0,5)}.`,4000);programarSync(SYNC.pausaHasta-Date.now()+1000);estadoSync();return;}
-  if(!manual&&!redPermitida()){estadoSync();return;}
+  const NATE=envioNativo(); // APK con bandeja de envío: se deja en la bandeja aunque no haya red (la APK envía sola)
+  if(!NATE&&!navigator.onLine){if(manual)toast('Sin conexión a internet.');estadoSync();return;}
+  if(!NATE&&Date.now()<SYNC.pausaHasta){if(manual)toast(`GitHub pidió esperar. Se reintentará a las ${fmtHora(SYNC.pausaHasta).slice(0,5)}.`,4000);programarSync(SYNC.pausaHasta-Date.now()+1000);estadoSync();return;}
+  if(!NATE&&!manual&&!redPermitida()){estadoSync();return;}
   const lista=await jornadasPorSincronizar();
-  if(!lista.length){SYNC.turno=0;estadoSync();if(manual)toast(S.jornada?'La jornada en curso se sincronizará completa al finalizarla.':'✓ Todo está sincronizado.',3500);return;}
+  if(!lista.length){SYNC.turno=0;estadoSync();if(manual&&NATE&&envioPend()){ENV.oculta=0;envioPintar();}else if(manual)toast(S.jornada?'La jornada en curso se sincronizará completa al finalizarla.':'✓ Todo está sincronizado.',3500);return;}
 
-  if(!manual){ // escalonamiento: cada celular espera un turno aleatorio (0 a 10 min) para no coincidir con los demás
+  if(!NATE&&!manual){ // escalonamiento: cada celular espera un turno aleatorio (0 a 10 min) para no coincidir con los demás
     if(!SYNC.turno){SYNC.turno=Date.now()+Math.random()*3*60000;estadoSync();programarSync(SYNC.turno-Date.now());return;}
     if(Date.now()<SYNC.turno){programarSync(SYNC.turno-Date.now());return;}
   }
-  SYNC.activo=true;estadoSync();let n=0,nd=0;
+  SYNC.activo=true;estadoSync();let n=0,nd=0,nb=0;
   try{
     for(const j0 of lista){
       const j=await dbGet('jornadas',j0.id);if(!jornadaLista(j))continue; // se vuelve a leer: pudo reabrirse o enviarse mientras tanto
@@ -2974,7 +2975,9 @@ async function sincronizar(manual){
       if(ids.length){const z=new JSZip();for(const fid of ids){const f=await dbGet('fotos',fid);if(f)z.file(fid+'.jpg',f.buf);}
         nombreZip=j.id+'_fotos.zip';archivos.push({path:`${raiz}/${fechaLocal(j.inicio)}/${nombreZip}`,b64:aB64(await z.generateAsync({type:'uint8array',compression:'STORE'}))});}
       archivos.unshift({path:base+'.geojson',texto:JSON.stringify(esP?geoPlagas(j,regs,pts,ahora,nombreZip):esE?geoErradicacion(j,regs,pts,ahora,nombreZip):esC?geoCirugia(j,regs,pts,ahora,nombreZip):geoJornada(j,regs,pts,ahora,nombreZip))});
-      const sha=await ghCommit(archivos,esC?`Sanidad Vegetal · Cirugía · ${j.evaluador} · ${fechaLocal(j.inicio)} · ${regs.filter(r=>r.tipo==='cirugia').length} cirugía(s) · u:${j.usuario||''}`:`Sanidad Vegetal · ${j.evaluador} · jornada ${fechaLocal(j.inicio)} · ${regs.length} diagnóstico(s) · u:${j.usuario||''}`);
+      const msj=esC?`Sanidad Vegetal · Cirugía · ${j.evaluador} · ${fechaLocal(j.inicio)} · ${regs.filter(r=>r.tipo==='cirugia').length} cirugía(s) · u:${j.usuario||''}`:`Sanidad Vegetal · ${j.evaluador} · jornada ${fechaLocal(j.inicio)} · ${regs.length} diagnóstico(s) · u:${j.usuario||''}`;
+      if(NATE){await envioEncolar(j,archivos,msj);j.sync='bandeja';j.sync_bandeja=ahora;await dbPut('jornadas',j);nb++;continue;} // la APK la envía sola
+      const sha=await ghCommit(archivos,msj);
       regs.forEach(r=>{r.sync='sincronizado';r.sync_fecha=ahora;r.sync_commit=sha;});if(regs.length)await dbPutVarios('registros',regs);
       pts.forEach(p=>p.s=1);if(pts.length)await dbPutVarios('track',pts);
       j.sync='sincronizado';j.sync_fecha=ahora;j.sync_commit=sha;await dbPut('jornadas',j);
@@ -2988,6 +2991,7 @@ async function sincronizar(manual){
     if(manual)alert('No se pudo completar la sincronización:\n'+e.message+(n?`\n\nSe alcanzaron a enviar ${n} jornada(s).`:''));
   }finally{
     SYNC.activo=false;
+    if(nb){toast(`📤 ${nb===1?'Jornada lista':nb+' jornadas listas'} para enviar a Azure. Se envía aunque bloquee la pantalla.`,4500);envioRevisar();}
     if(n){S.registros=await dbAll('registros');recalcUltimo();toast(`✅ ${n} jornada(s) sincronizada(s) con GitHub: ${nd} diagnóstico(s) bloqueados.`,4500);}
     estadoSync();refrescarBD();
   }
@@ -3696,6 +3700,7 @@ function avisarFueraPlantacion(m){
   if(capaPlantacion&&S.gps){try{mapa.fitBounds(capaPlantacion.getBounds().extend([S.gps.lat,S.gps.lng]),{padding:[30,30]});}catch(e){}}
 }
 /*NUCLEO_JS*/
+/*ENVIO_APK_JS*/
 /*CIRUGIA_APP_JS*/
 /*ERRADICACION_APP_JS*/
 /*PLAGAS_APP_JS*/
