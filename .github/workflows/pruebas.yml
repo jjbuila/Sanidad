@@ -45,7 +45,7 @@ jobs:
         env:
           TZ: America/Bogota   # las horas de la app y el visor son de Colombia
         run: |
-          rm -f datos/plataforma.json   # las pruebas usan datos locales; la conexion a Produccion solo aplica al sitio publicado
+          echo "{}" > datos/plataforma.json   # pruebas con datos locales: sin conexion a Produccion (solo aplica al sitio publicado)
           python -m http.server 8765 --bind 127.0.0.1 > /dev/null 2>&1 &
           sleep 2
           python tests/run_all.py
