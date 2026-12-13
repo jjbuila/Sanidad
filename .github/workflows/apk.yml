@@ -89,7 +89,8 @@ jobs:
           path: ${{ github.workspace }}/SanidadVegetal*.apk
 
       - name: Publicar en Releases
-        if: steps.firma.outputs.firmada == 'si'
+        # Solo desde main: una compilación manual de otra rama (pruebas) queda como artefacto y no llega a los celulares
+        if: steps.firma.outputs.firmada == 'si' && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: apk-${{ env.VERSION_NAME }}
