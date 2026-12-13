@@ -1,5 +1,5 @@
 # Compila la APK de Android de Sanidad Vegetal (Capacitor) y la publica en Releases.
-# Enlace fijo de descarga: https://github.com/jjbuila/Sanidad/releases/latest/download/SanidadVegetal.apk
+# Enlace fijo de descarga: https://github.com/didpalmares/Sanidad/releases/latest/download/SanidadVegetal.apk
 # Secretos requeridos para la firma: SANIDAD_KEYSTORE_B64 (llave en base64) y SANIDAD_KEYSTORE_PASS (contraseña).
 name: APK Android
 
@@ -96,6 +96,6 @@ jobs:
           name: Sanidad Vegetal APK ${{ env.VERSION_NAME }}
           body: |
             APK de Android de Sanidad Vegetal (Palmas de Tumaco S.A.S.).
-            Instalar desde el celular: https://github.com/jjbuila/Sanidad/releases/latest/download/SanidadVegetal.apk
+            Instalar desde el celular: https://github.com/didpalmares/Sanidad/releases/latest/download/SanidadVegetal.apk
           files: ${{ github.workspace }}/SanidadVegetal.apk
           make_latest: true

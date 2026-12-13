@@ -3,9 +3,10 @@
   "appName": "Sanidad Vegetal",
   "webDir": "www",
   "server": {
-    "url": "https://jjbuila.github.io/Sanidad/",
+    "url": "https://didpalmares.github.io/Sanidad/",
     "allowNavigation": [
-      "jjbuila.github.io"
+      "jjbuila.github.io",
+      "didpalmares.github.io"
     ],
     "errorPath": "sin-conexion.html"
   },

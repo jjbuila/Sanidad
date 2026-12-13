@@ -5,7 +5,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 
 const MODELO = "claude-opus-5-5";
-const ORIGENES = ["https://jjbuila.github.io", "https://localhost", "capacitor://localhost", "http://localhost", "http://127.0.0.1:8765"];
+const ORIGENES = ["https://didpalmares.github.io", "https://jjbuila.github.io", "https://localhost", "capacitor://localhost", "http://localhost", "http://127.0.0.1:8765"];
 const MAX_IMAGEN = 1_500_000; // bytes en base64 (la App reduce la foto a 1024 px)
 
 const cors = (origen) => ({

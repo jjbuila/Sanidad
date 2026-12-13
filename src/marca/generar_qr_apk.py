@@ -8,7 +8,7 @@ import os
 import qrcode
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
-URL = 'https://jjbuila.github.io/Sanidad/apk.html'  # redirige a la última APK (enlace corto = QR más fácil de leer)
+URL = 'https://didpalmares.github.io/Sanidad/apk.html'  # redirige a la última APK (enlace corto = QR más fácil de leer)
 D = os.path.dirname(os.path.abspath(__file__))
 VERDE, VERDE2, ACENTO, NARANJA, OSCURO = (3, 101, 69), (15, 157, 107), (34, 211, 154), (238, 118, 51), (14, 61, 47)
 CREMA, TEXTO, TENUE = (247, 250, 246), (16, 44, 34), (88, 120, 106)

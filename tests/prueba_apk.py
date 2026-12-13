@@ -52,7 +52,7 @@ with sync_playwright() as p:
     check('APK antigua: «¡Nueva APK!» en el menú', '¡Nueva APK!' in item and '1.0.6 o anterior' in item and 'Última: 1.0.8' in item, item)
     check('APK antigua: aviso y botón de descarga', 'Hay una APK nueva (1.0.8)' in panel and 'DESCARGAR APK 1.0.8' in panel, panel[:160])
     abre = pg.evaluate("(()=>{let u=null;window.abrirExterno=x=>{u=x};document.querySelector('#apkDl').click();return u})()")
-    check('El botón abre la descarga de la APK publicada', abre == 'https://github.com/jjbuila/Sanidad/releases/latest/download/SanidadVegetal.apk', abre)
+    check('El botón abre la descarga de la APK publicada', abre == 'https://github.com/didpalmares/Sanidad/releases/latest/download/SanidadVegetal.apk', abre)
     pg.goto('http://127.0.0.1:8765/index.html'); pg.wait_for_function("typeof avisoApk==='function'", timeout=30000); time.sleep(2)
     pg.evaluate("try{localStorage.clear()}catch(e){};APK.ultima=null")
     pg.evaluate("avisoApk()"); time.sleep(1.5)

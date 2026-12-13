@@ -678,7 +678,7 @@ const S={
   gps:null,seguir:false,jornada:null,plan:[],planAbierto:false,planModo:'nueva',
   cfg:{evaluador:'',dispositivo:'',base:'dron',urlPropia:'teselas/{z}/{x}/{y}.png',zmaxPropia:20,
     umbralVoz:2,precisionVoz:15,velocidadVoz:1,precisionTrack:30,densidad:115,bufferVisita:5,bufferTerraza:8,radioSel:20,metodoVisita:'marcacion',bufferMarcacion:10,paramVer:10,paradaRadio:20,paradaMin:5,soloWifi:false,esperaSync:2,jornadaActiva:null,
-    gh:{owner:'jjbuila',repo:'Sanidad-datos',rama:'main',token:''}}
+    gh:{owner:'didpalmares',repo:'Sanidad-datos',rama:'main',token:''}}
 };
 let CARTO={version:'',lotes:{}};
 async function guardarCfg(){await dbPut('config',{clave:'cfg',v:{...S.cfg,gh:{...S.cfg.gh,token:''}}});actualizarCab();}
@@ -989,7 +989,7 @@ async function revisarSegundoPlano(forzar){
   if(!NATIVO){if(forzar||!S.avisoNav){S.avisoNav=1;abrirHoja('Registro con la pantalla bloqueada',`<div class="aviso">En el navegador, Android detiene el GPS cuando se bloquea la pantalla y el recorrido queda con líneas rectas.</div>
       <p>Para registrar el recorrido con el celular bloqueado use la <b>aplicación instalada (APK)</b>. Si trabaja desde el navegador, mantenga la pantalla encendida: la App la deja encendida mientras está abierta.</p>
       <button class="btn prim ancho" id="sbApk">${IC.descarga} Descargar el APK</button><button class="btn ancho" id="sbOk">Entendido</button>`);
-    $('#sbApk').onclick=()=>window.open('https://github.com/jjbuila/Sanidad/releases/latest/download/SanidadVegetal.apk','_blank');$('#sbOk').onclick=cerrarHoja;}return;}
+    $('#sbApk').onclick=()=>window.open('https://github.com/didpalmares/Sanidad/releases/latest/download/SanidadVegetal.apk','_blank');$('#sbOk').onclick=cerrarHoja;}return;}
   if(!NAT.en){if(forzar)toast('Actualice el APK para revisar la batería y el bloqueo de pantalla.',6000);return;}
   let e={};try{e=await NAT.en.estado();}catch(x){}
   let rc=null;if(recDisponible()){try{rc=await NAT.rec.estado();}catch(x){}}
@@ -3237,7 +3237,7 @@ window.addEventListener('appinstalled',()=>{eventoInstalar=null;$('#bannerInst')
 function pasosInstalar(){
   const pf=plataforma();const https=location.protocol==='https:'||location.hostname==='localhost';
   const comun='<p class="tenue">Después ábrala siempre desde el ícono <b>Sanidad Vegetal</b> de la pantalla de inicio. La primera vez hágalo con internet; luego funciona sin conexión.</p>';
-  if(!https)return '<div class="aviso">Para instalarla, abra la aplicación desde su dirección <b>https://jjbuila.github.io/Sanidad/</b>.</div>';
+  if(!https)return '<div class="aviso">Para instalarla, abra la aplicación desde su dirección <b>https://didpalmares.github.io/Sanidad/</b>.</div>';
   if(pf==='ios')return `<ol><li>Abra esta página en <b>Safari</b>.</li><li>Toque el botón <b>Compartir</b> (cuadro con flecha hacia arriba), abajo en el centro.</li>
     <li>Deslice y toque <b>Agregar a pantalla de inicio</b>.</li><li>Toque <b>Agregar</b>, arriba a la derecha.</li></ol>${comun}`;
   if(pf==='samsung')return `<ol><li>Toque el menú <b>☰</b> (abajo a la derecha).</li><li>Toque <b>Agregar página a</b> y luego <b>Pantalla de inicio</b>.</li><li>Confirme con <b>Agregar</b>.</li></ol>
@@ -3246,7 +3246,7 @@ function pasosInstalar(){
   if(pf==='android')return `<ol><li>Toque el menú <b>⋮</b> de Chrome (arriba a la derecha).</li><li>Toque <b>Instalar aplicación</b> o <b>Agregar a la pantalla principal</b>.</li><li>Confirme con <b>Instalar</b>.</li></ol>
     <p class="tenue">Si no aparece la opción, recargue la página con internet y espere unos segundos.</p>${comun}`;
   return `<ol><li>En Chrome o Edge, pulse el ícono <b>Instalar</b> (⊕) al final de la barra de direcciones, o el menú <b>⋮ → Instalar Sanidad Vegetal</b>.</li></ol>
-    <p class="tenue">En el celular, abra <b>https://jjbuila.github.io/Sanidad/</b> en Chrome y use esta misma opción.</p>`;
+    <p class="tenue">En el celular, abra <b>https://didpalmares.github.io/Sanidad/</b> en Chrome y use esta misma opción.</p>`;
 }
 async function instalarApp(){
   if(estaInstalada()){toast('La aplicación ya está instalada en este dispositivo.');return;}
@@ -3291,7 +3291,7 @@ function ofrecerInstalacion(){
 refrescarInstalar();
 $('#btMenu').onclick=()=>{if(!PLAY.on)menu();};
 /* ---------- APK de Android: versión instalada (va en el agente de usuario desde la 1.0.7) y última publicada en Releases ---------- */
-const APK_URL='https://github.com/jjbuila/Sanidad/releases/latest/download/SanidadVegetal.apk';
+const APK_URL='https://github.com/didpalmares/Sanidad/releases/latest/download/SanidadVegetal.apk';
 const APK={inst:(navigator.userAgent.match(/SanidadVegetalAPK\/1 v(\d+(?:\.\d+)*)/)||[])[1]||null,ultima:null};
 function cmpVer(a,b){const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]||0)-(y[i]||0);if(d)return d;}return 0;}
 const textoApkInst=()=>EN_APK?(APK.inst||'1.0.6 o anterior'):'No instalada';
@@ -3299,7 +3299,7 @@ function apkNueva(){if(!EN_APK||!APK.ultima)return false;return cmpVer(APK.ultim
 async function ultimaApk(forzar){
   let c=null;try{c=JSON.parse(localStorage.getItem('sv_apk_ultima')||'null');}catch(e){}
   if(c&&c.v&&!forzar&&Date.now()-c.t<6*3600e3){APK.ultima=c.v;return c.v;}
-  if(navigator.onLine)try{const r=await fetch('https://api.github.com/repos/jjbuila/Sanidad/releases/latest',{cache:'no-store',headers:{Accept:'application/vnd.github+json'}});
+  if(navigator.onLine)try{const r=await fetch('https://api.github.com/repos/didpalmares/Sanidad/releases/latest',{cache:'no-store',headers:{Accept:'application/vnd.github+json'}});
     if(r.ok){const v=String((await r.json()).tag_name||'').replace(/^apk-/,'');if(/^\d+(\.\d+)*$/.test(v)){APK.ultima=v;try{localStorage.setItem('sv_apk_ultima',JSON.stringify({v,t:Date.now()}));}catch(e){}return v;}}}catch(e){}
   if(c&&c.v)APK.ultima=c.v;return APK.ultima;
 }

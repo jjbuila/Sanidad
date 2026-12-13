@@ -6,8 +6,8 @@
 
 | Repositorio | Visibilidad | Contenido |
 |---|---|---|
-| `jjbuila/Sanidad` | Público (GitHub Pages) | La aplicación (`index.html`, `admin.html`, `sw.js`, `icons/`, `src/`) y la carpeta **`datos/`** con el paquete de acceso **cifrado** (`acceso.json`) y la cartografía **cifrada** (`carto.enc`). |
-| `jjbuila/SanidadData` | **Privado** | `jornadas/`: diagnósticos, recorridos y fotos sincronizados. Opcionalmente, la copia maestra de la cartografía. |
+| `didpalmares/Sanidad` | Público (GitHub Pages) | La aplicación (`index.html`, `admin.html`, `sw.js`, `icons/`, `src/`) y la carpeta **`datos/`** con el paquete de acceso **cifrado** (`acceso.json`) y la cartografía **cifrada** (`carto.enc`). |
+| `didpalmares/SanidadData` | **Privado** | `jornadas/`: diagnósticos, recorridos y fotos sincronizados. Opcionalmente, la copia maestra de la cartografía. |
 
 **Cómo funciona el acceso**
 - La cartografía y el token de GitHub viajan **cifrados** (AES-256-GCM) dentro de la aplicación, de modo que lotes y palmas vienen **cargados por defecto**.
@@ -47,15 +47,15 @@ Ver la sección 7.4 (reportes diarios, alertas, planificación, panel del día e
 3. Complete los campos:
    - *Name*: `Sanidad Vegetal celulares`.
    - *Expiration*: por ejemplo, 1 año.
-   - *Repository access*: **Only select repositories** → **`jjbuila/SanidadData`**.
+   - *Repository access*: **Only select repositories** → **`didpalmares/SanidadData`**.
    - *Permissions*: **Contents** con **Read and write**.
 4. Pulse **Generate token** y copie el `github_pat_…`. Solo lo necesitará en el paso siguiente.
 
 ## 4. Crear usuarios y el paquete cifrado (administrador)
 
-1. Abra **`https://jjbuila.github.io/Sanidad/admin.html`** en el computador. También puede abrir el archivo `admin.html` del paquete directamente en Chrome.
+1. Abra **`https://didpalmares.github.io/Sanidad/admin.html`** en el computador. También puede abrir el archivo `admin.html` del paquete directamente en Chrome.
 2. En la pestaña **Crear paquete nuevo**:
-   1. Verifique el usuario `jjbuila`, el repositorio `SanidadData` y la rama `main`. Pegue el token y pulse **Probar token**.
+   1. Verifique el usuario `didpalmares`, el repositorio `SanidadData` y la rama `main`. Pegue el token y pulse **Probar token**.
    2. En **Cartografía**, seleccione a la vez `lotes.geojson` y `palmas.zip`, que están en `sanidad-datos-cartografia.zip`.
    3. En **Usuarios**, registre a cada operario con su usuario (por ejemplo `jperez`), su nombre completo, el rol y su contraseña. El botón 🎲 genera una contraseña segura. Debe existir al menos un **Administrador**.
    4. Pulse **GENERAR ARCHIVOS CIFRADOS**. Se descargan `acceso.json` y `carto.enc`.
@@ -82,7 +82,7 @@ Los celulares toman los cambios la próxima vez que abran la aplicación con int
 ## 5. Publicar la aplicación y preparar cada celular
 
 1. **Publicar:** suba al repositorio `Sanidad` el contenido de `sanidad-palma-v2-app.zip`: `index.html`, `admin.html`, `sw.js`, `manifest.webmanifest`, `GUIA.md`, `icons` y `src`. Además debe estar la carpeta `datos/` del paso 4.
-2. **Abrir por primera vez (con WiFi):** abra `https://jjbuila.github.io/Sanidad/` en **Chrome**. Ingrese con usuario y contraseña. La cartografía se descifra en unos segundos y queda guardada en el celular.
+2. **Abrir por primera vez (con WiFi):** abra `https://didpalmares.github.io/Sanidad/` en **Chrome**. Ingrese con usuario y contraseña. La cartografía se descifra en unos segundos y queda guardada en el celular.
 3. **Instalar:** use **Menú → Instalar app**, o el menú ⋮ de Chrome → **Instalar app**.
 4. **Voz sin internet:** *Ajustes → Sistema → Idiomas → Salida de texto a voz → Servicios de voz de Google → Instalar datos de voz → Español*.
 5. **Mapa sin conexión:** con internet, recorra en el mapa los lotes de trabajo o use **Menú → Mapa sin conexión**.
@@ -265,7 +265,7 @@ SanidadData/
 ## 7.1 Visor web (administración)
 
 - **Filtros de selección múltiple:** Programa, Operario, Lote, Estado y **Enfermedad principal, Opción de la enfermedad (si aplica) y Tipo de seguimiento**. Cada filtro abre una lista con buscador, botón *Todos* (quita el filtro), *Marcar los visibles* (marca lo que muestra la búsqueda), casillas para elegir varias opciones y *solo este* para una sola. Sin nada marcado = Todos. Los lotes se limitan al programa elegido; Opción de la enfermedad muestra las de la enfermedad principal elegida y Tipo de seguimiento las de la opción elegida. Los filtros de enfermedad y estado aplican a los diagnósticos; los demás, a jornadas, recorridos, secuencias y diagnósticos.
-- **Dirección:** `https://jjbuila.github.io/Sanidad/visor.html` (también desde el menú de la app: **Visor web**, visible para administradores y supervisores).
+- **Dirección:** `https://didpalmares.github.io/Sanidad/visor.html` (también desde el menú de la app: **Visor web**, visible para administradores y supervisores).
 - **Acceso:** mismo usuario y contraseña de la app. Solo ingresan usuarios con rol **Super administrador**, **Administrador**, **Analista de datos** o **Supervisor**; los operarios reciben un aviso. Los roles se asignan en `admin.html`.
   - *Administrador*, *Analista de datos* y *Supervisor* ven los tres módulos (📊 Gerencia, 🧭 Coordinación y 🗄️ Datos) y ✚ Cirugías. En la app de campo, el supervisor funciona como operario.
   - El *Analista de datos* tiene los **mismos permisos que el administrador** en el visor, en la app y en `admin.html`.
