@@ -8,7 +8,7 @@
    - Cuando la plataforma confirma, la jornada se marca como sincronizada en el celular (envioRevisar).
    En el navegador, o en una APK sin el plugin, todo sigue como antes (envío directo desde la página).
    ===================================================================== */
-const ENV={est:null,fijo:false,oculta:0,listo:false,t:null,reloj:null,aviso:''};
+const ENV={est:null,fijo:false,oculta:0,listo:false,t:null,reloj:null,aviso:'',jor:{}};
 function envioP(){try{return NATIVO&&window.Capacitor&&typeof Capacitor.isPluginAvailable==='function'&&Capacitor.isPluginAvailable('Envio')?Capacitor.Plugins.Envio:null;}catch(e){return null;}}
 function envioNativo(){return !!(envioP()&&DAZ.on);}
 async function envioConfigurar(){const p=envioP();if(!p||!DAZ.on)return;try{await p.configurar({url:DAZ.url,app:DAZ.app,clave:DAZ.clave});}catch(e){}}
@@ -65,13 +65,17 @@ function envioPintar(){
     document.body.appendChild(c);}
   const e=ENV.est,red={wifi:'WiFi',datos:'Datos móviles',otra:'En línea',sin:'Sin conexión'}[e.red]||e.red;
   const conRed=e.red&&e.red!=='sin';
+  const faltan=e.pendientes.filter(x=>!(x.id in ENV.jor));if(faltan.length)envioCargarJornadas(faltan.map(x=>x.id));
   const filas=e.pendientes.map(x=>{const pct=x.bytes?Math.round(100*x.bytesEnviados/x.bytes):0;
     return `<div style="border:1px solid #1d3b30;border-radius:12px;padding:10px 12px">
       <div style="font-weight:600">${esc(String(x.mensaje||x.id).split(' · u:')[0])}</div>
-      <div style="font-size:13px;color:#9fc4b4">${x.enviados} de ${x.archivos} archivo(s) · ${envioFmtMB(x.bytes)}</div>
-      <div style="height:8px;border-radius:4px;background:#11251d;margin-top:8px;overflow:hidden"><div style="width:${pct}%;height:100%;background:#22d39a"></div></div></div>`;}).join('');
+      ${envioResumen(ENV.jor[x.id])}
+      <div style="font-size:13px;color:#9fc4b4;margin-top:8px">Envío: ${x.enviados} de ${x.archivos} archivo(s) · ${envioFmtMB(x.bytes)}</div>
+      <div style="height:8px;border-radius:4px;background:#11251d;margin-top:6px;overflow:hidden"><div style="width:${pct}%;height:100%;background:#22d39a"></div></div>
+      ${ENV.jor[x.id]&&typeof abrirPlay==='function'?`<button class="btn ancho" data-play="${esc(x.id)}" style="margin-top:10px">Ver el recorrido de la jornada</button>`:''}</div>`;}).join('');
+  const fijada=e.fijada!==false;
   c.innerHTML=`
-    <div style="font-size:12px;color:#9fc4b4">📌 La App queda fijada hasta terminar el envío</div>
+    <div style="font-size:12px;color:${fijada?'#9fc4b4':'#ffd77a'}">${fijada?'📌 La App queda fijada hasta terminar el envío':'⚠ La App no quedó fijada. Acepte «Fijar la app» o active «Fijar aplicaciones» en Ajustes › Seguridad.'}</div>
     <div style="font-size:22px;font-weight:700">${n===1?'1 jornada por enviar':n+' jornadas por enviar'} a Azure</div>
     ${ENV.aviso?`<div style="border:1px solid #f0b429;background:#2a2108;color:#ffd77a;border-radius:12px;padding:10px 12px"><b>Todavía no puede salir.</b> ${esc(ENV.aviso)}</div>`:''}
     ${filas}
@@ -86,7 +90,29 @@ function envioPintar(){
       <button class="btn ancho" id="envioOcultar">Seguir usando la App</button></div>`;
   c.querySelector('#envioAhora').onclick=async()=>{ENV.aviso='';try{ENV.est=await p.enviarAhora();}catch(err){}toast('Intentando enviar…');envioPintar();setTimeout(()=>envioRevisar(),3000);};
   c.querySelector('#envioOcultar').onclick=()=>{ENV.aviso='';ENV.oculta=Date.now()+3*60000;envioPintar();};
+  c.querySelectorAll('[data-play]').forEach(b=>b.onclick=()=>{ENV.aviso='';ENV.oculta=Date.now()+5*60000;envioPintar();try{abrirPlay(b.dataset.play);}catch(err){}});
   envioReloj();}
+/* Resumen de la jornada del día (la que se está enviando), leído del celular. */
+async function envioCargarJornadas(ids){
+  let nuevo=false;
+  for(const id of ids){if(id in ENV.jor)continue;ENV.jor[id]=null;
+    try{const j=await dbGet('jornadas',id);if(j){ENV.jor[id]={j,n:S.registros.filter(r=>r.jornada_id===id).length};nuevo=true;}}catch(e){}}
+  if(nuevo)envioPintar();}
+function envioResumen(x){
+  if(!x)return '';const j=x.j,v=j.visita||{},h=t=>t?new Date(t).toLocaleTimeString('es-CO',{hour:'2-digit',minute:'2-digit',hour12:false}):'—';
+  const dur=j.inicio&&j.fin?Math.max(0,Math.round((Date.parse(j.fin)-Date.parse(j.inicio))/60000)):null;
+  const lotes=[...new Set((j.seleccion||[]).map(s=>s.lote).filter(Boolean))];
+  const celda=(b,s)=>`<div style="background:#0d1f18;border-radius:8px;padding:6px 8px"><div style="font-weight:700">${b}</div><div style="font-size:11px;color:#9fc4b4">${s}</div></div>`;
+  return `<div style="font-size:13px;color:#cfe7dc;margin-top:4px">${esc(new Date(j.inicio).toLocaleDateString('es-CO',{weekday:'long',day:'numeric',month:'long'}))} · ${esc(j.evaluador||'')}</div>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px">
+      ${celda(h(j.inicio)+'–'+h(j.fin),'Inicio – fin')}
+      ${celda(dur==null?'—':Math.floor(dur/60)+' h '+String(dur%60).padStart(2,'0')+' min','Duración')}
+      ${celda(num(x.n),'Registros')}
+      ${celda((j.km||0).toFixed(2).replace('.',','),'Km recorridos')}
+      ${celda(v.ha_recorridas!=null?Number(v.ha_recorridas).toFixed(2).replace('.',','):'—','Ha recorridas')}
+      ${celda(v.palmas_visitadas!=null?num(v.palmas_visitadas):'—','Palmas visitadas')}
+    </div>
+    ${lotes.length?`<div style="font-size:12px;color:#9fc4b4;margin-top:6px">Lotes: ${esc(lotes.join(', '))}</div>`:''}`;}
 /* Franja superior cuando la pantalla de envío está oculta: recuerda lo pendiente y la vuelve a abrir. */
 function envioBanda(n){
   let b=document.getElementById('envioBanda');

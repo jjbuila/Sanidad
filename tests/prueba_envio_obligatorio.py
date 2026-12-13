@@ -73,6 +73,18 @@ with sync_playwright() as p:
     r = pg.evaluate("async()=>{const n=__env.llam.filter(x=>x[0]==='cerrar').length;await sincronizar(false);await new Promise(r=>setTimeout(r,400));return {n0:n,n1:__env.llam.filter(x=>x[0]==='cerrar').length,l:(await jornadasPorSincronizar()).length};}")
     check('Una jornada en la bandeja no se vuelve a enviar', r['n0'] == r['n1'] and r['l'] == 0, r)
 
+    # Resumen de la jornada del día en la pantalla de envío
+    r = pg.evaluate("""async()=>{ENV.oculta=0;envioPintar();await new Promise(r=>setTimeout(r,600));const c=document.querySelector('#envioCapa');
+      return {txt:c?c.innerText:'',play:!!(c&&c.querySelector('[data-play]'))};}""")
+    check('La pantalla de envío muestra la jornada del día (horas, duración, registros, km, ha, palmas)',
+          all(k in r['txt'] for k in ['Inicio – fin', 'Duración', 'Registros', 'Km recorridos', 'Ha recorridas', 'Palmas visitadas']), r['txt'][:300])
+    check('Y permite ver el recorrido de la jornada', r['play'])
+    r = pg.evaluate("""async()=>{let llamado=null;const o=window.abrirPlay;window.abrirPlay=id=>{llamado=id;};document.querySelector('[data-play]').click();
+      await new Promise(r=>setTimeout(r,200));window.abrirPlay=o;return {llamado,capa:!!document.querySelector('#envioCapa'),banda:!!document.querySelector('#envioBanda')};}""")
+    check('«Ver el recorrido» abre el recorrido de esa jornada (la franja sigue avisando)', r['llamado'] == jid and not r['capa'] and r['banda'], r)
+    r = pg.evaluate("""async()=>{__env.est.fijada=false;ENV.oculta=0;await envioRevisar();const t=document.querySelector('#envioCapa').innerText;__env.est.fijada=true;await envioRevisar();return t;}""")
+    check('Si la App no quedó fijada, lo avisa y explica cómo activarlo', 'no quedó fijada' in r and 'Fijar aplicaciones' in r, r[:120])
+
     # Atrás con datos pendientes
     r = pg.evaluate("async()=>{ENV.oculta=Date.now()+60000;envioPintar();const antes=!!document.querySelector('#envioCapa');__env.cbs.salida();await new Promise(r=>setTimeout(r,200));const c=document.querySelector('#envioCapa');return {antes,ahora:!!c,txt:c?c.innerText:''};}")
     check('Al ocultarla queda la franja de aviso', not r['antes'])

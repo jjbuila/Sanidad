@@ -1295,7 +1295,7 @@ async function finalizarPorVolumen(){
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&MJ.on)tocarPantalla();});
 /* Al abrir la App sin jornada activa se libera cualquier estado de una jornada anterior (App fijada, brillo, registro nativo). */
 setTimeout(async()=>{if(S.jornada||(S.cfg&&S.cfg.jornadaActiva))return;
-  const n=jorNat();if(n){try{const e=await n.estado();if(e&&(e.activa||e.fijada))await n.terminar();}catch(x){}}
+  const n=jorNat();if(n){try{const e=await n.estado();if(e&&(e.activa||(e.fijada&&!(typeof envioPend==='function'&&envioPend()))))await n.terminar();}catch(x){}}
   if(recDisponible()){try{const e=await NAT.rec.estado();if(e&&e.activo)await NAT.rec.detener();}catch(x){}}},8000);
 
 /*MARCACION_APP_JS*/

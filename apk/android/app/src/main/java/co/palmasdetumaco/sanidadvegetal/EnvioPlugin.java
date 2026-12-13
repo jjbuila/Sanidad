@@ -33,8 +33,9 @@ import java.nio.charset.StandardCharsets;
 @CapacitorPlugin(name = "Envio")
 public class EnvioPlugin extends Plugin {
     private static volatile EnvioPlugin instancia;
-    private static volatile boolean bloquearAtras = false;
+    private static volatile boolean bloquearAtras = false, deseaFijar = false;
     private static long ultimoPin = 0;
+    static final long PAUSA_PIN_MS = 20_000; // entre dos pedidos de fijación (la confirmación de Android pausa la App: nunca en ciclo)
     private final Handler ui = new Handler(Looper.getMainLooper());
     private boolean avisoPendiente = false;
 
@@ -50,6 +51,22 @@ public class EnvioPlugin extends Plugin {
         super.handleOnResume();
         EnvioService.iniciar(getContext());
         avisarApp();
+        // Al desbloquear el celular o volver a la App: si hay pendientes y no está fijada, se vuelve a fijar.
+        ui.postDelayed(this::intentarFijar, 900);
+    }
+
+    /** Fija la App si hay pendientes. Solo con la App en primer plano y con foco (con la pantalla bloqueada Android
+     *  ignora el pedido: se reintenta al desbloquear). Como máximo un pedido cada 20 s. */
+    private void intentarFijar() {
+        try {
+            Activity a = getActivity();
+            if (a == null || !deseaFijar || fijada() || Bandeja.cantidad(getContext()) == 0) return;
+            if (!a.hasWindowFocus()) return;
+            long ahora = System.currentTimeMillis();
+            if (ahora - ultimoPin < PAUSA_PIN_MS) return;
+            ultimoPin = ahora;
+            a.startLockTask();
+        } catch (Exception ignored) { }
     }
 
     /** Atrás con datos pendientes: no sale de la App, avisa a la App web. */
@@ -118,15 +135,13 @@ public class EnvioPlugin extends Plugin {
     public void fijar(PluginCall call) {
         boolean on = Boolean.TRUE.equals(call.getBoolean("on", false));
         bloquearAtras = on;
+        deseaFijar = on;
         Activity a = getActivity();
         if (a == null) { call.resolve(); return; }
         a.runOnUiThread(() -> {
             try {
-                if (on) {
-                    long ahora = System.currentTimeMillis();
-                    // la fijación se pide como máximo una vez cada 10 minutos (si el operario la quitó, no se insiste en ciclo)
-                    if (!fijada() && ahora - ultimoPin > 10 * 60_000L) { ultimoPin = ahora; a.startLockTask(); }
-                } else if (fijada()) a.stopLockTask();
+                if (on) intentarFijar();
+                else if (fijada()) a.stopLockTask();
             } catch (Exception ignored) { }
             JSObject r = new JSObject(); r.put("fijada", fijada()); call.resolve(r);
         });
