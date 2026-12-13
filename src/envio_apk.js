@@ -102,8 +102,8 @@ function envioResumen(x){
   if(!x)return '';const j=x.j,v=j.visita||{},h=t=>t?new Date(t).toLocaleTimeString('es-CO',{hour:'2-digit',minute:'2-digit',hour12:false}):'—';
   const dur=j.inicio&&j.fin?Math.max(0,Math.round((Date.parse(j.fin)-Date.parse(j.inicio))/60000)):null;
   const lotes=[...new Set((j.seleccion||[]).map(s=>s.lote).filter(Boolean))];
-  const celda=(b,s)=>`<div style="background:#0d1f18;border-radius:8px;padding:6px 8px"><div style="font-weight:700">${b}</div><div style="font-size:11px;color:#9fc4b4">${s}</div></div>`;
-  return `<div style="font-size:13px;color:#cfe7dc;margin-top:4px">${esc(new Date(j.inicio).toLocaleDateString('es-CO',{weekday:'long',day:'numeric',month:'long'}))} · ${esc(j.evaluador||'')}</div>
+  const celda=(b,s)=>`<div style="background:#0d1f18;border-radius:8px;padding:6px 8px"><div style="font-weight:700;font-size:15px;white-space:nowrap">${b}</div><div style="font-size:11px;color:#9fc4b4">${s}</div></div>`;
+  return `<div style="font-size:13px;color:#cfe7dc;margin-top:4px">${esc(new Date(j.inicio).toLocaleDateString('es-CO',{weekday:'long',day:'numeric',month:'long'}))}</div>
     <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px">
       ${celda(h(j.inicio)+'–'+h(j.fin),'Inicio – fin')}
       ${celda(dur==null?'—':Math.floor(dur/60)+' h '+String(dur%60).padStart(2,'0')+' min','Duración')}

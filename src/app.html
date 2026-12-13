@@ -994,7 +994,7 @@ async function revisarSegundoPlano(forzar){
   let e={};try{e=await NAT.en.estado();}catch(x){}
   let rc=null;if(recDisponible()){try{rc=await NAT.rec.estado();}catch(x){}}
   const xiaomi=/xiaomi|redmi|poco/i.test((e.fabricante||'')+' '+(e.modelo||''));
-  if(!forzar&&e.sinRestriccion&&(!xiaomi||S.cfg.miuiOk)&&(!rc||rc.ubicacionFondo))return;
+  if(!forzar){let g={};try{g=JSON.parse(localStorage.getItem('guiaSegPlano')||'{}');}catch(x){}const bat=!e.sinRestriccion&&!(g.bat&&Date.now()-g.bat<3*864e5),mi=xiaomi&&!g.mi&&!S.cfg.miuiOk;if(!bat&&!mi)return;if(bat)g.bat=Date.now();if(mi)g.mi=Date.now();try{localStorage.setItem('guiaSegPlano',JSON.stringify(g));}catch(x){}}
   /* Todas las opciones siempre visibles (aunque ya estén listas), para poder revisarlas o volver a activarlas. */
   const item=(n,tit,estado,txt,bt)=>`<div class="ficha" style="margin-top:8px"><b>${n}. ${tit}</b> ${estado===true?'<span class="sello ok">✔ LISTO</span>':estado===false?'<span class="sello pend">PENDIENTE</span>':''}
     <div class="tenue">${txt}</div>${bt}</div>`;

@@ -1034,7 +1034,7 @@ input[type=range]{flex:1;accent-color:var(--acento);height:28px}
   <div class="tit">SANIDAD VEGETAL<small>CENSO FITOSANITARIO GEORREFERENCIADO</small></div>
   <div class="carga"><i></i></div>
   <div id="splashMsg">Iniciando…</div>
-  <div id="splashVer">VERSIÓN 20261213:0618</div>
+  <div id="splashVer">VERSIÓN 20261213:0637</div>
 </div>
 
 <div id="login" hidden>
@@ -1049,7 +1049,7 @@ input[type=range]{flex:1;accent-color:var(--acento);height:28px}
     <p class="tenue" id="lgMsg"></p>
   </form>
   <p id="lgRed"></p>
-  <div id="lgVer2">VERSIÓN 20261213:0618</div>
+  <div id="lgVer2">VERSIÓN 20261213:0637</div>
   <button type="button" class="btn" id="lgAct" style="margin-top:4px;font-size:13px;padding:7px 12px">⟳ BUSCAR ACTUALIZACIÓN</button>
   <button type="button" class="btn" id="lgInstalar" hidden>📲 INSTALAR EN ESTE CELULAR</button>
 </div>
@@ -1348,7 +1348,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
    Censo fitosanitario georreferenciado sin conexión, con jornadas,
    registro del recorrido y sincronización con GitHub.
    ===================================================================== */
-const VERSION='20261213:0618';
+const VERSION='20261213:0637';
 /* Ejecutándose dentro de la APK de Android (Capacitor) o en el navegador. */
 const NATIVO=!!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform());
 /* APK sin puente nativo (copia guardada antigua): con internet se recarga una vez para recibirlo. */
@@ -1936,7 +1936,7 @@ async function revisarSegundoPlano(forzar){
   let e={};try{e=await NAT.en.estado();}catch(x){}
   let rc=null;if(recDisponible()){try{rc=await NAT.rec.estado();}catch(x){}}
   const xiaomi=/xiaomi|redmi|poco/i.test((e.fabricante||'')+' '+(e.modelo||''));
-  if(!forzar&&e.sinRestriccion&&(!xiaomi||S.cfg.miuiOk)&&(!rc||rc.ubicacionFondo))return;
+  if(!forzar){let g={};try{g=JSON.parse(localStorage.getItem('guiaSegPlano')||'{}');}catch(x){}const bat=!e.sinRestriccion&&!(g.bat&&Date.now()-g.bat<3*864e5),mi=xiaomi&&!g.mi&&!S.cfg.miuiOk;if(!bat&&!mi)return;if(bat)g.bat=Date.now();if(mi)g.mi=Date.now();try{localStorage.setItem('guiaSegPlano',JSON.stringify(g));}catch(x){}}
   /* Todas las opciones siempre visibles (aunque ya estén listas), para poder revisarlas o volver a activarlas. */
   const item=(n,tit,estado,txt,bt)=>`<div class="ficha" style="margin-top:8px"><b>${n}. ${tit}</b> ${estado===true?'<span class="sello ok">✔ LISTO</span>':estado===false?'<span class="sello pend">PENDIENTE</span>':''}
     <div class="tenue">${txt}</div>${bt}</div>`;
@@ -5227,8 +5227,8 @@ function envioResumen(x){
   if(!x)return '';const j=x.j,v=j.visita||{},h=t=>t?new Date(t).toLocaleTimeString('es-CO',{hour:'2-digit',minute:'2-digit',hour12:false}):'—';
   const dur=j.inicio&&j.fin?Math.max(0,Math.round((Date.parse(j.fin)-Date.parse(j.inicio))/60000)):null;
   const lotes=[...new Set((j.seleccion||[]).map(s=>s.lote).filter(Boolean))];
-  const celda=(b,s)=>`<div style="background:#0d1f18;border-radius:8px;padding:6px 8px"><div style="font-weight:700">${b}</div><div style="font-size:11px;color:#9fc4b4">${s}</div></div>`;
-  return `<div style="font-size:13px;color:#cfe7dc;margin-top:4px">${esc(new Date(j.inicio).toLocaleDateString('es-CO',{weekday:'long',day:'numeric',month:'long'}))} · ${esc(j.evaluador||'')}</div>
+  const celda=(b,s)=>`<div style="background:#0d1f18;border-radius:8px;padding:6px 8px"><div style="font-weight:700;font-size:15px;white-space:nowrap">${b}</div><div style="font-size:11px;color:#9fc4b4">${s}</div></div>`;
+  return `<div style="font-size:13px;color:#cfe7dc;margin-top:4px">${esc(new Date(j.inicio).toLocaleDateString('es-CO',{weekday:'long',day:'numeric',month:'long'}))}</div>
     <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px">
       ${celda(h(j.inicio)+'–'+h(j.fin),'Inicio – fin')}
       ${celda(dur==null?'—':Math.floor(dur/60)+' h '+String(dur%60).padStart(2,'0')+' min','Duración')}
