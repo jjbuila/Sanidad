@@ -144,3 +144,29 @@ function envioIniciar(){
   try{if(typeof programarSync==='function')programarSync(1500);}catch(e){} // jornadas finalizadas antes de esta versión: a la bandeja
 }
 if(envioP())setInterval(()=>{if(!ENV.listo)envioIniciar();},2000);
+/* ---------- Vigilancia de la jornada (APK) ----------
+   Durante la jornada la APK vuelve a pedir fijar la App cada vez que se regresa a ella, avisa con vibración y notificación
+   si se sale a otra App con la pantalla encendida (a los 30 s) y cuenta salidas, minutos fuera y rechazos de la fijación.
+   Ese resumen va en la cabecera de la jornada (jornada.vigilancia) y llega a Azure. La cámara, los ajustes de permisos
+   y el panel de WiFi son salidas propias de la App: no cuentan. Un supervisor que desbloquea la App la suspende. */
+const VIG={id:null,datos:{},escucha:false};
+function vigP(){const p=envioP();return p&&typeof p.vigilar==='function'?p:null;}
+function vigResumen(v){v=v||{};return {salidas_app:Number(v.salidas||0),min_fuera_app:Math.round(Number(v.seg_fuera||0)/6)/10,
+  alertas_fuera:Number(v.alertas||0),pedidos_fijar:Number(v.pedidos_fijar||0),rechazos_fijar:Number(v.rechazos_fijar||0)};}
+function vigTick(){
+  const p=vigP();if(!p)return;
+  if(!VIG.escucha){VIG.escucha=true;try{p.addListener('vigilancia',v=>{VIG.datos[v.id]=v;const j=S.jornada;
+    if(j&&j.id===v.id){j.vigilancia=vigResumen(v);try{dbPut('jornadas',j);}catch(e){}}});}catch(e){}}
+  const libre=typeof MODO!=='undefined'&&MODO&&MODO.libre;
+  const id=S&&S.jornada&&!libre?S.jornada.id:'';
+  if(id!==VIG.id){VIG.id=id;p.vigilar({id}).catch(()=>{});}
+}
+/* Antes de armar el archivo de la jornada se leen los contadores de la APK. */
+async function envioVigCargar(){const p=vigP();if(!p)return;try{const r=await p.vigilancias();Object.assign(VIG.datos,(r&&r.items)||{});}catch(e){}}
+function envioSello(fc){
+  try{const id=fc&&fc.jornada&&fc.jornada.id;if(id&&VIG.datos[id])fc.jornada.vigilancia=vigResumen(VIG.datos[id]);}catch(e){}
+  return fc;}
+/* Salidas propias: tomar foto o elegir archivo, botones de la guía de permisos, panel de WiFi, enlaces. */
+document.addEventListener('click',ev=>{const p=vigP();if(!p||!VIG.id)return;const el=ev.target;
+  if(el&&el.closest&&el.closest('input[type=file],[id^="sb"],#envioWifi,a[href],[data-propia]'))p.propia().catch(()=>{});},true);
+if(vigP())setInterval(vigTick,3000);

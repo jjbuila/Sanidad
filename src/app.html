@@ -2974,7 +2974,7 @@ async function sincronizar(manual){
       const ids=regs.flatMap(r=>r.fotos||[]);
       if(ids.length){const z=new JSZip();for(const fid of ids){const f=await dbGet('fotos',fid);if(f)z.file(fid+'.jpg',f.buf);}
         nombreZip=j.id+'_fotos.zip';archivos.push({path:`${raiz}/${fechaLocal(j.inicio)}/${nombreZip}`,b64:aB64(await z.generateAsync({type:'uint8array',compression:'STORE'}))});}
-      archivos.unshift({path:base+'.geojson',texto:JSON.stringify(esP?geoPlagas(j,regs,pts,ahora,nombreZip):esE?geoErradicacion(j,regs,pts,ahora,nombreZip):esC?geoCirugia(j,regs,pts,ahora,nombreZip):geoJornada(j,regs,pts,ahora,nombreZip))});
+      await envioVigCargar();archivos.unshift({path:base+'.geojson',texto:JSON.stringify(envioSello(esP?geoPlagas(j,regs,pts,ahora,nombreZip):esE?geoErradicacion(j,regs,pts,ahora,nombreZip):esC?geoCirugia(j,regs,pts,ahora,nombreZip):geoJornada(j,regs,pts,ahora,nombreZip)))});
       const msj=esC?`Sanidad Vegetal · Cirugía · ${j.evaluador} · ${fechaLocal(j.inicio)} · ${regs.filter(r=>r.tipo==='cirugia').length} cirugía(s) · u:${j.usuario||''}`:`Sanidad Vegetal · ${j.evaluador} · jornada ${fechaLocal(j.inicio)} · ${regs.length} diagnóstico(s) · u:${j.usuario||''}`;
       if(NATE){await envioEncolar(j,archivos,msj);j.sync='bandeja';j.sync_bandeja=ahora;await dbPut('jornadas',j);nb++;continue;} // la APK la envía sola
       const sha=await ghCommit(archivos,msj);
